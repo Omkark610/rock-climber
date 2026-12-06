@@ -1,0 +1,3886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Rock Climber – THE 1KM CLIMB | VR &amp; Desktop Multiplayer Climbing</title>
+    <!-- Google AdSense -->
+    <meta name="google-adsense-account" content="ca-pub-7963880628277539">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7963880628277539" crossorigin="anonymous"></script>
+
+
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-PGR4Y0TVNP"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+
+      gtag('config', 'G-PGR4Y0TVNP');
+    </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root {
+    --bg-dark: #050814;
+    --panel-bg: rgba(9, 14, 32, 0.78);
+    --panel-border: rgba(0, 240, 255, 0.28);
+    --cyan: #00f0ff;
+    --purple: #a855f7;
+    --magenta: #ec4899;
+    --gold: #fbbf24;
+    --green: #10b981;
+    --red: #ef4444;
+    --text-main: #f1f5f9;
+    --text-dim: #94a3b8;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-dark);
+    color: var(--text-main);
+    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+
+  #game-canvas-container {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Loading Screen */
+  #loading-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: radial-gradient(circle at 50% 35%, #111c44 0%, #050814 75%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    transition: opacity 0.6s ease, visibility 0.6s ease;
+  }
+
+  #loading-screen.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .brand-title {
+    font-size: clamp(2rem, 5.5vw, 4.2rem);
+    font-weight: 900;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    background: linear-gradient(90deg, var(--cyan), #7dd3fc, var(--purple), var(--magenta));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 0 36px rgba(0, 240, 255, 0.35);
+    text-align: center;
+  }
+
+  .brand-subtitle {
+    font-size: clamp(0.85rem, 1.8vw, 1.15rem);
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    opacity: 0.9;
+    text-align: center;
+  }
+
+  .loader-bar-wrap {
+    width: min(380px, 82vw);
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+    border: 1px solid rgba(0, 240, 255, 0.25);
+  }
+
+  .loader-bar-fill {
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, var(--cyan), var(--purple), var(--magenta));
+    transition: width 0.25s ease;
+    box-shadow: 0 0 16px var(--cyan);
+  }
+
+  #loading-status {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    letter-spacing: 0.08em;
+  }
+
+  /* Glassmorphism Panels */
+  .glass {
+    background: var(--panel-bg);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--panel-border);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  /* Home Screen Overlay */
+  #home-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: linear-gradient(180deg, rgba(5, 8, 20, 0.55) 0%, rgba(5, 8, 20, 0.32) 45%, rgba(5, 8, 20, 0.8) 100%);
+    overflow-y: auto;
+    transition: opacity 0.4s ease, visibility 0.4s ease;
+  }
+
+  #home-screen.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .home-card {
+    width: min(640px, 95vw);
+    border-radius: 24px;
+    padding: clamp(20px, 4vw, 36px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .home-badges {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .pill {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(0, 240, 255, 0.12);
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    color: var(--cyan);
+  }
+
+  .pill.purple {
+    background: rgba(168, 85, 247, 0.14);
+    border-color: rgba(168, 85, 247, 0.4);
+    color: #d8b4fe;
+  }
+
+  .pill.gold {
+    background: rgba(251, 191, 36, 0.14);
+    border-color: rgba(251, 191, 36, 0.4);
+    color: var(--gold);
+  }
+
+  .menu-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  .menu-grid .full {
+    grid-column: 1 / -1;
+  }
+
+  .btn {
+    appearance: none;
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.14), rgba(168, 85, 247, 0.16));
+    color: var(--text-main);
+    font-weight: 700;
+    font-size: 0.95rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 13px 18px;
+    border-radius: 14px;
+    cursor: pointer;
+    transition: transform 0.16s ease, box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    border-color: var(--cyan);
+    box-shadow: 0 0 24px rgba(0, 240, 255, 0.3);
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.26), rgba(168, 85, 247, 0.28));
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  .btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, #06b6d4, #7c3aed);
+    border-color: rgba(255, 255, 255, 0.35);
+    box-shadow: 0 8px 26px rgba(6, 182, 212, 0.35);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #22d3ee, #9333ea);
+    box-shadow: 0 10px 32px rgba(0, 240, 255, 0.5);
+  }
+
+  .btn-vr {
+    background: linear-gradient(135deg, #ec4899, #7c3aed);
+    border-color: rgba(255, 255, 255, 0.35);
+    box-shadow: 0 8px 24px rgba(236, 72, 153, 0.35);
+  }
+
+  .btn-vr:hover:not(:disabled) {
+    background: linear-gradient(135deg, #f472b6, #a855f7);
+    box-shadow: 0 10px 32px rgba(236, 72, 153, 0.52);
+  }
+
+  .btn-secondary {
+    background: rgba(15, 23, 42, 0.72);
+    border-color: rgba(148, 163, 184, 0.3);
+  }
+
+  .btn-danger {
+    background: rgba(239, 68, 68, 0.16);
+    border-color: rgba(239, 68, 68, 0.48);
+    color: #fecaca;
+  }
+
+  .btn-sm {
+    padding: 8px 12px;
+    font-size: 0.78rem;
+    border-radius: 10px;
+  }
+
+  .safety-strip {
+    width: 100%;
+    font-size: 0.76rem;
+    color: #cbd5e1;
+    background: rgba(251, 191, 36, 0.1);
+    border: 1px solid rgba(251, 191, 36, 0.32);
+    border-radius: 12px;
+    padding: 10px 14px;
+    line-height: 1.45;
+    text-align: left;
+  }
+
+  /* Modals */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(3, 6, 16, 0.78);
+    backdrop-filter: blur(10px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    opacity: 1;
+    transition: opacity 0.25s ease;
+  }
+
+  .modal-backdrop.hidden {
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+  }
+
+  .modal-box {
+    width: min(680px, 95vw);
+    max-height: 88vh;
+    overflow-y: auto;
+    border-radius: 22px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    padding-bottom: 12px;
+  }
+
+  .modal-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cyan);
+  }
+
+  .close-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-main);
+    font-size: 1.15rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .close-btn:hover {
+    background: rgba(239, 68, 68, 0.25);
+    border-color: var(--red);
+  }
+
+  /* Form Inputs & Sliders */
+  .field-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .field-label {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--text-main);
+  }
+
+  .field-sub {
+    font-size: 0.74rem;
+    color: var(--text-dim);
+  }
+
+  input[type="text"], select {
+    background: rgba(5, 8, 20, 0.85);
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    color: var(--text-main);
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  input[type="text"]:focus, select:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.25);
+  }
+
+  input[type="range"] {
+    accent-color: var(--cyan);
+    width: 150px;
+    cursor: pointer;
+  }
+
+  /* Music Player Widget */
+  .music-card {
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.08), rgba(168, 85, 247, 0.1));
+    border: 1px solid rgba(0, 240, 255, 0.28);
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .music-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .track-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .track-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: rgba(5, 8, 20, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    cursor: pointer;
+    font-size: 0.84rem;
+    transition: border-color 0.15s, background 0.15s;
+  }
+
+  .track-item:hover {
+    border-color: rgba(0, 240, 255, 0.45);
+  }
+
+  .track-item.active {
+    background: rgba(0, 240, 255, 0.16);
+    border-color: var(--cyan);
+    color: var(--cyan);
+    font-weight: 700;
+  }
+
+  /* HUD Overlay */
+  #hud {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+
+  #hud.hidden {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .hud-top-left {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: auto;
+    max-width: min(320px, 60vw);
+  }
+
+  .hud-panel {
+    border-radius: 16px;
+    padding: 12px 14px;
+  }
+
+  .alt-readout {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .alt-value {
+    font-size: clamp(1.6rem, 3.2vw, 2.3rem);
+    font-weight: 900;
+    color: var(--cyan);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .alt-unit {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    font-weight: 600;
+  }
+
+  .hud-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px 12px;
+    margin-top: 8px;
+    font-size: 0.76rem;
+  }
+
+  .stat-cell span {
+    display: block;
+    color: var(--text-dim);
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .stat-cell strong {
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hud-top-right {
+    position: absolute;
+    top: 14px;
+    right: 68px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    pointer-events: auto;
+  }
+
+  .hud-action-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  /* Live Multiplayer Mini-Leaderboard in HUD */
+  #hud-mp-panel {
+    width: 220px;
+    font-size: 0.76rem;
+  }
+
+  .mp-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .mp-row:last-child {
+    border-bottom: none;
+  }
+
+  /* Vertical 1KM Progress Bar */
+  #vertical-progress {
+    position: absolute;
+    top: 14px;
+    bottom: 14px;
+    right: 14px;
+    width: 42px;
+    border-radius: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 0;
+    pointer-events: none;
+  }
+
+  .vp-label {
+    font-size: 0.62rem;
+    font-weight: 800;
+    color: var(--cyan);
+    letter-spacing: 0.05em;
+  }
+
+  .vp-track {
+    position: relative;
+    flex: 1;
+    width: 8px;
+    margin: 8px 0;
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+  }
+
+  .vp-fill {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 0%;
+    background: linear-gradient(0deg, var(--cyan), var(--purple), var(--gold));
+    border-radius: 999px;
+    box-shadow: 0 0 12px var(--cyan);
+  }
+
+  .vp-tick {
+    position: absolute;
+    left: -5px;
+    width: 18px;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.25);
+  }
+
+  .vp-player-dot {
+    position: absolute;
+    left: 50%;
+    bottom: 0%;
+    transform: translate(-50%, 50%);
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--cyan);
+    border: 2px solid #fff;
+    box-shadow: 0 0 12px var(--cyan);
+    z-index: 3;
+  }
+
+  .vp-peer-dot {
+    position: absolute;
+    left: 50%;
+    transform: translate(-50%, 50%);
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--magenta);
+    border: 1.5px solid #fff;
+    z-index: 2;
+  }
+
+  /* Center Reticle & Hand Status */
+  #reticle-wrap {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  #reticle {
+    width: 18px;
+    height: 18px;
+    border: 2px solid rgba(255, 255, 255, 0.65);
+    border-radius: 50%;
+    transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+  }
+
+  #reticle.targeted {
+    transform: scale(1.45);
+    border-color: var(--cyan);
+    box-shadow: 0 0 14px var(--cyan);
+  }
+
+  #reticle.grabbed {
+    transform: scale(0.85);
+    border-color: var(--green);
+    background: rgba(16, 185, 129, 0.35);
+  }
+
+  #reticle-hint {
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(5, 8, 20, 0.78);
+    border: 1px solid rgba(0, 240, 255, 0.4);
+    color: var(--cyan);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    white-space: nowrap;
+  }
+
+  #reticle-hint.visible {
+    opacity: 1;
+  }
+
+  /* Bottom Hand Indicators & Controls Guide */
+  .hud-bottom-left {
+    position: absolute;
+    bottom: 14px;
+    left: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: auto;
+    max-width: min(340px, 58vw);
+  }
+
+  .controls-guide {
+    font-size: 0.72rem;
+    line-height: 1.5;
+    color: var(--text-dim);
+  }
+
+  .controls-guide kbd {
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 5px;
+    padding: 1px 5px;
+    color: var(--text-main);
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 0.68rem;
+  }
+
+  .hud-bottom-center {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    pointer-events: auto;
+  }
+
+  .hand-badge {
+    padding: 8px 14px;
+    border-radius: 12px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(9, 14, 32, 0.78);
+    color: var(--text-dim);
+    transition: all 0.15s ease;
+  }
+
+  .hand-badge.active {
+    border-color: var(--cyan);
+    background: rgba(0, 240, 255, 0.2);
+    color: #fff;
+    box-shadow: 0 0 18px rgba(0, 240, 255, 0.35);
+  }
+
+  .hand-badge.slipping {
+    border-color: var(--red);
+    background: rgba(239, 68, 68, 0.28);
+    color: #fecaca;
+    animation: pulseWarn 0.35s infinite alternate;
+  }
+
+  @keyframes pulseWarn {
+    from { transform: scale(1); }
+    to { transform: scale(1.06); }
+  }
+
+  /* Checkpoint Banner */
+  #checkpoint-banner {
+    position: fixed;
+    top: 84px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 50;
+    width: min(480px, 90vw);
+    border-radius: 20px;
+    padding: 18px 22px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: auto;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+
+  #checkpoint-banner.hidden {
+    opacity: 0;
+    transform: translate(-50%, -18px);
+    pointer-events: none;
+    visibility: hidden;
+  }
+
+  /* Toast Notifications (Achievements / MP events) */
+  #toast-container {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 95;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+    align-items: center;
+  }
+
+  .toast {
+    padding: 10px 18px;
+    border-radius: 14px;
+    background: rgba(9, 14, 32, 0.92);
+    border: 1px solid var(--cyan);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 18px rgba(0, 240, 255, 0.25);
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    animation: toastIn 0.28s ease;
+  }
+
+  .toast.gold {
+    border-color: var(--gold);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 18px rgba(251, 191, 36, 0.35);
+    color: var(--gold);
+  }
+
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Tabs inside Modals */
+  .tab-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .tab-btn {
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-dim);
+    font-weight: 700;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+
+  .tab-btn.active {
+    border-color: var(--cyan);
+    background: rgba(0, 240, 255, 0.16);
+    color: var(--cyan);
+  }
+
+  .tab-pane {
+    display: none;
+  }
+
+  .tab-pane.active {
+    display: block;
+  }
+
+  .ach-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 10px;
+  }
+
+  .ach-card {
+    padding: 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .ach-card.unlocked {
+    border-color: rgba(251, 191, 36, 0.5);
+    background: rgba(251, 191, 36, 0.1);
+  }
+
+  .ach-name {
+    font-weight: 700;
+    font-size: 0.88rem;
+  }
+
+  .ach-desc {
+    font-size: 0.74rem;
+    color: var(--text-dim);
+  }
+
+  .room-code-box {
+    font-size: 1.6rem;
+    font-weight: 900;
+    letter-spacing: 0.22em;
+    color: var(--cyan);
+    background: rgba(0, 240, 255, 0.1);
+    border: 1px dashed var(--cyan);
+    border-radius: 12px;
+    padding: 10px 18px;
+    text-align: center;
+  }
+
+  /* Mobile / Narrow Responsive */
+  @media (max-width: 640px) {
+    .menu-grid {
+      grid-template-columns: 1fr;
+    }
+    .hud-bottom-left {
+      display: none;
+    }
+    #hud-mp-panel {
+      width: 170px;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="game-canvas-container"></div>
+
+<!-- Loading Screen -->
+<div id="loading-screen">
+  <div class="brand-title">Rock Climber</div>
+  <div class="brand-subtitle">THE 1KM CLIMB</div>
+  <div class="loader-bar-wrap">
+    <div id="loader-bar-fill" class="loader-bar-fill"></div>
+  </div>
+  <div id="loading-status">Initializing 1,000m Neon Climbing Tower...</div>
+</div>
+
+<!-- Toast Notifications -->
+<div id="toast-container"></div>
+
+<!-- Home Screen -->
+<div id="home-screen" class="hidden">
+  <div class="home-card glass">
+    <div class="home-badges">
+      <span class="pill">Meta Quest 3 WebXR</span>
+      <span class="pill purple">Desktop 3D</span>
+      <span class="pill gold">1,000m · 10 Zones</span>
+    </div>
+    <div>
+      <div class="brand-title">Rock Climber</div>
+      <div class="brand-subtitle">THE 1KM CLIMB</div>
+    </div>
+
+    <div class="menu-grid">
+      <button id="btn-start-solo" class="btn btn-primary">Start Solo</button>
+      <button id="btn-resume-climb" class="btn" disabled>Resume Climb (0m)</button>
+      <button id="btn-multiplayer" class="btn">Multiplayer</button>
+      <button id="btn-enter-vr" class="btn btn-vr">Enter VR (Quest 3)</button>
+      <button id="btn-settings" class="btn btn-secondary">Settings &amp; Music</button>
+      <button id="btn-leaderboard" class="btn btn-secondary">Records &amp; Awards</button>
+      <button id="btn-instructions" class="btn btn-secondary full">Instructions &amp; VR Safety</button>
+    </div>
+
+    <div class="safety-strip">
+      <strong>VR Playspace Safety:</strong> Clear your physical surroundings, wear Meta Quest 3 wrist straps, and stay within your Guardian boundary. Adjust Climbing Sensitivity in Settings for seated or standing comfort.
+    </div>
+  </div>
+</div>
+
+<!-- In-Game HUD -->
+<div id="hud" class="hidden">
+  <!-- Top Left Telemetry -->
+  <div class="hud-top-left">
+    <div class="hud-panel glass">
+      <div class="alt-readout">
+        <span id="hud-altitude" class="alt-value">0.0</span>
+        <span class="alt-unit">/ 1,000 m</span>
+      </div>
+      <div id="hud-section" style="font-size:0.78rem; color:#d8b4fe; font-weight:700; margin-top:4px;">
+        Section 1 · Neon Basecamp (0–100m)
+      </div>
+      <div class="hud-stats-grid">
+        <div class="stat-cell"><span>Progress</span><strong id="hud-progress">0.0%</strong></div>
+        <div class="stat-cell"><span>Remaining</span><strong id="hud-remaining">1,000.0 m</strong></div>
+        <div class="stat-cell"><span>Next Rest</span><strong id="hud-next-cp">100.0 m</strong></div>
+        <div class="stat-cell"><span>Timer</span><strong id="hud-timer">00:00.0</strong></div>
+        <div class="stat-cell"><span>Speed</span><strong id="hud-speed">0.0 m/s</strong></div>
+        <div class="stat-cell"><span>Falls</span><strong id="hud-falls">0</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Right Quick Actions & Multiplayer -->
+  <div class="hud-top-right">
+    <div class="hud-action-row">
+      <button id="hud-btn-vr" class="btn btn-vr btn-sm">VR</button>
+      <button id="hud-btn-wave" class="btn btn-sm" title="Wave (G)">Wave</button>
+      <button id="hud-btn-reset-cp" class="btn btn-sm" title="Fall-Reset to Checkpoint (R)">Reset CP</button>
+      <button id="hud-btn-music" class="btn btn-secondary btn-sm" title="Toggle Music">Music: ON</button>
+      <button id="hud-btn-pause" class="btn btn-secondary btn-sm" title="Pause (ESC)">Pause</button>
+    </div>
+
+    <div id="hud-mp-panel" class="hud-panel glass hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <strong style="color:var(--cyan); font-size:0.74rem; letter-spacing:0.06em;">LIVE ROOM</strong>
+        <span id="hud-mp-count" style="color:var(--green); font-weight:700;">1 Online</span>
+      </div>
+      <div id="hud-mp-rank" style="font-size:0.72rem; color:var(--gold); margin-bottom:6px;">Rank #1</div>
+      <div id="hud-mp-list"></div>
+    </div>
+  </div>
+
+  <!-- Vertical 1KM Progress Indicator -->
+  <div id="vertical-progress" class="glass">
+    <div class="vp-label">1KM</div>
+    <div id="vp-track" class="vp-track">
+      <div id="vp-fill" class="vp-fill"></div>
+      <div id="vp-player-dot" class="vp-player-dot"></div>
+      <div id="vp-peer-dots"></div>
+    </div>
+    <div class="vp-label">0M</div>
+  </div>
+
+  <!-- Center Reticle -->
+  <div id="reticle-wrap">
+    <div id="reticle"></div>
+    <div id="reticle-hint">LMB / RMB: GRAB HOLD</div>
+  </div>
+
+  <!-- Bottom Left Desktop Control Guide -->
+  <div class="hud-bottom-left">
+    <div id="controls-guide-box" class="hud-panel glass controls-guide">
+      <div style="color:var(--cyan); font-weight:800; margin-bottom:4px; letter-spacing:0.06em;">CONTROLS (CLICK VIEW TO LOOK)</div>
+      <div><kbd>LMB</kbd> Left Hand Grab · <kbd>RMB</kbd> Right Hand Grab</div>
+      <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move / Lean · <kbd>Space</kbd> Jump / Lunge Up</div>
+      <div><kbd>Shift</kbd> Release Hands · <kbd>E</kbd> Interact · <kbd>G</kbd> Wave · <kbd>ESC</kbd> Pause</div>
+    </div>
+  </div>
+
+  <!-- Bottom Center Hand Status -->
+  <div class="hud-bottom-center">
+    <div id="hand-left-badge" class="hand-badge">L HAND: FREE</div>
+    <div id="hand-right-badge" class="hand-badge">R HAND: FREE</div>
+  </div>
+</div>
+
+<!-- Checkpoint Resting Banner -->
+<div id="checkpoint-banner" class="glass hidden">
+  <div class="pill gold" style="align-self:center;">CHECKPOINT SAVED</div>
+  <div id="cp-banner-title" style="font-size:1.35rem; font-weight:900; color:var(--cyan);">100 METRES COMPLETE!</div>
+  <div id="cp-banner-desc" style="font-size:0.86rem; color:var(--text-dim);">
+    Take a breather on the resting deck. Next up: Section 2 – Cyber Conduit (100–200m).
+  </div>
+  <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:4px;">
+    <button id="btn-continue-climb" class="btn btn-primary btn-sm">Continue Climbing</button>
+    <button id="btn-cp-celebrate" class="btn btn-sm">Celebrate</button>
+  </div>
+</div>
+
+<!-- Pause Modal -->
+<div id="modal-pause" class="modal-backdrop hidden">
+  <div class="modal-box glass" style="width:min(440px, 92vw); text-align:center;">
+    <div class="modal-header">
+      <div class="modal-title">Game Paused</div>
+      <button class="close-btn" data-close="modal-pause">&times;</button>
+    </div>
+    <div id="pause-stats" style="font-size:0.86rem; color:var(--text-dim);">
+      Altitude: 0.0m · Section 1
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <button id="btn-pause-resume" class="btn btn-primary">Resume Climb</button>
+      <button id="btn-pause-cp" class="btn">Respawn at Latest Checkpoint</button>
+      <button id="btn-pause-settings" class="btn btn-secondary">Settings &amp; Music</button>
+      <button id="btn-pause-restart" class="btn btn-danger">Restart From 0m</button>
+      <button id="btn-pause-home" class="btn btn-secondary">Return to Home Screen</button>
+    </div>
+  </div>
+</div>
+
+<!-- Settings & Music Modal -->
+<div id="modal-settings" class="modal-backdrop hidden">
+  <div class="modal-box glass">
+    <div class="modal-header">
+      <div class="modal-title">Settings &amp; Soundtrack</div>
+      <button class="close-btn" data-close="modal-settings">&times;</button>
+    </div>
+
+    <!-- Background Music Player -->
+    <div class="music-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div>
+          <div style="font-size:0.72rem; color:var(--cyan); font-weight:800; letter-spacing:0.08em;">BACKGROUND MUSIC PLAYLIST</div>
+          <div id="music-now-playing" style="font-size:0.96rem; font-weight:700; margin-top:2px;">
+            5. ThisIsBeatKitchen – Forever Young
+          </div>
+        </div>
+        <span id="music-status-pill" class="pill">LOOP · READY</span>
+      </div>
+
+      <div class="music-controls">
+        <button id="music-prev" class="btn btn-secondary btn-sm">Prev</button>
+        <button id="music-play-pause" class="btn btn-primary btn-sm">Play / Pause</button>
+        <button id="music-next" class="btn btn-secondary btn-sm">Next</button>
+        <button id="music-toggle-enable" class="btn btn-sm">Music: Enabled</button>
+      </div>
+
+      <div class="field-row">
+        <div>
+          <div class="field-label">Music Volume</div>
+          <div class="field-sub">Separate from sound effects</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <input id="slider-music-vol" type="range" min="0" max="100" value="55" />
+          <span id="val-music-vol" style="width:36px; font-size:0.82rem; text-align:right;">55%</span>
+        </div>
+      </div>
+
+      <div id="music-track-list" class="track-list"></div>
+    </div>
+
+    <!-- SFX & Gameplay Settings -->
+    <div class="field-row">
+      <div>
+        <div class="field-label">Sound Effects (SFX)</div>
+        <div class="field-sub">Spatial climbing grabs, checkpoints &amp; wind</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <button id="sfx-toggle-enable" class="btn btn-sm">SFX: ON</button>
+        <input id="slider-sfx-vol" type="range" min="0" max="100" value="75" />
+        <span id="val-sfx-vol" style="width:36px; font-size:0.82rem; text-align:right;">75%</span>
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div>
+        <div class="field-label">VR &amp; Desktop Climbing Sensitivity</div>
+        <div class="field-sub">Higher value = greater pull per hand movement</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <input id="slider-sensitivity" type="range" min="70" max="200" value="115" />
+        <span id="val-sensitivity" style="width:42px; font-size:0.82rem; text-align:right;">1.15x</span>
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div>
+        <div class="field-label">Desktop Look Sensitivity</div>
+        <div class="field-sub">Mouse rotation speed</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <input id="slider-mouse-sens" type="range" min="40" max="200" value="100" />
+        <span id="val-mouse-sens" style="width:42px; font-size:0.82rem; text-align:right;">1.00x</span>
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div>
+        <div class="field-label">Show On-Screen Control Guide</div>
+        <div class="field-sub">Desktop keyboard &amp; mouse overlay</div>
+      </div>
+      <button id="btn-toggle-guide" class="btn btn-sm">Visible</button>
+    </div>
+
+    <div class="field-row">
+      <div>
+        <div class="field-label">Reset Local Progress &amp; Records</div>
+        <div class="field-sub">Clears saved checkpoints, personal bests &amp; achievements</div>
+      </div>
+      <button id="btn-clear-save" class="btn btn-danger btn-sm">Reset Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Multiplayer Modal -->
+<div id="modal-multiplayer" class="modal-backdrop hidden">
+  <div class="modal-box glass">
+    <div class="modal-header">
+      <div class="modal-title">Multiplayer Wall Climb (WebRTC)</div>
+      <button class="close-btn" data-close="modal-multiplayer">&times;</button>
+    </div>
+
+    <div class="field-row">
+      <div>
+        <div class="field-label">Climber Callsign</div>
+        <div class="field-sub">Displayed above your 3D avatar</div>
+      </div>
+      <input id="mp-player-name" type="text" maxlength="16" value="Climber" placeholder="Your name" />
+    </div>
+
+    <div class="field-row">
+      <div>
+        <div class="field-label">Connection Status</div>
+        <div id="mp-status-text" class="field-sub">Not connected to a room</div>
+      </div>
+      <span id="mp-status-pill" class="pill purple">OFFLINE</span>
+    </div>
+
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
+      <!-- Create Room -->
+      <div class="music-card" style="justify-content:space-between;">
+        <div>
+          <div style="font-weight:800; color:var(--cyan); margin-bottom:4px;">CREATE A ROOM</div>
+          <div class="field-sub">Host a live 1km climb and share your room code with friends.</div>
+        </div>
+        <div id="mp-room-code-display" class="room-code-box hidden">------</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="btn-mp-create" class="btn btn-primary btn-sm" style="flex:1;">Create Room</button>
+          <button id="btn-mp-copy" class="btn btn-secondary btn-sm hidden">Copy Code</button>
+        </div>
+      </div>
+
+      <!-- Join Room -->
+      <div class="music-card" style="justify-content:space-between;">
+        <div>
+          <div style="font-weight:800; color:#d8b4fe; margin-bottom:4px;">JOIN A ROOM</div>
+          <div class="field-sub">Enter a friend's 6-character code to climb together.</div>
+        </div>
+        <input id="mp-join-code" type="text" maxlength="12" placeholder="e.g. V8K2P9" style="width:100%; text-transform:uppercase; letter-spacing:0.16em; text-align:center;" />
+        <button id="btn-mp-join" class="btn btn-sm" style="width:100%;">Join Room</button>
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div>
+        <div class="field-label">AI Climbing Partner (Demo Bot)</div>
+        <div class="field-sub">Spawn a simulated 3D climber avatar to race, wave, and test multiplayer solo</div>
+      </div>
+      <button id="btn-mp-bot" class="btn btn-sm">Add Bot</button>
+    </div>
+
+    <div style="display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap;">
+      <button id="btn-mp-leave" class="btn btn-danger btn-sm hidden">Leave Room</button>
+      <button id="btn-mp-start-climb" class="btn btn-primary">Enter Wall Together</button>
+    </div>
+  </div>
+</div>
+
+<!-- Leaderboard & Achievements Modal -->
+<div id="modal-leaderboard" class="modal-backdrop hidden">
+  <div class="modal-box glass">
+    <div class="modal-header">
+      <div class="modal-title">Records, Leaderboard &amp; Achievements</div>
+      <button class="close-btn" data-close="modal-leaderboard">&times;</button>
+    </div>
+
+    <div class="tab-bar">
+      <button class="tab-btn active" data-tab="lb-solo">Solo Records (Local)</button>
+      <button class="tab-btn" data-tab="lb-mp">Live Room Leaderboard</button>
+      <button class="tab-btn" data-tab="lb-ach">Achievements</button>
+    </div>
+
+    <div id="tab-lb-solo" class="tab-pane active">
+      <div class="field-sub" style="margin-bottom:10px;">
+        Personal records are stored locally on this device. Join a Multiplayer Room for live shared rankings across connected climbers.
+      </div>
+      <div id="solo-records-content" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;"></div>
+    </div>
+
+    <div id="tab-lb-mp" class="tab-pane">
+      <div id="mp-leaderboard-full" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+
+    <div id="tab-lb-ach" class="tab-pane">
+      <div id="achievements-grid" class="ach-grid"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Instructions Modal -->
+<div id="modal-instructions" class="modal-backdrop hidden">
+  <div class="modal-box glass">
+    <div class="modal-header">
+      <div class="modal-title">How to Climb · VR &amp; Desktop</div>
+      <button class="close-btn" data-close="modal-instructions">&times;</button>
+    </div>
+
+    <div class="tab-bar">
+      <button class="tab-btn active" data-tab="inst-vr">Meta Quest 3 VR</button>
+      <button class="tab-btn" data-tab="inst-desk">Desktop Controls</button>
+      <button class="tab-btn" data-tab="inst-holds">Hold Types &amp; Zones</button>
+    </div>
+
+    <div id="tab-inst-vr" class="tab-pane active" style="font-size:0.88rem; line-height:1.6; color:#cbd5e1;">
+      <p style="margin-bottom:8px;"><strong style="color:var(--cyan);">Physical Hand Climbing:</strong> Reach your left or right Meta Quest 3 controller toward any glowing climbing hold. Squeeze <strong>Grip or Trigger</strong> to lock onto the hold, then physically pull your hand downward to lift your body upward, sideways, or diagonally.</p>
+      <p style="margin-bottom:8px;"><strong style="color:var(--cyan);">Momentum &amp; Recovery:</strong> Pull quickly and release to launch upward! If you release both hands, gravity pulls you down — reach out and grab a passing hold mid-air to recover with haptic feedback.</p>
+      <p style="margin-bottom:8px;"><strong style="color:var(--cyan);">VR Comfort &amp; Safety:</strong> Horizon stays locked to reduce motion sickness. Press the left controller <strong>Y / Menu</strong> button anytime to pause or respawn at your latest 100m resting platform. Always clear your physical playspace.</p>
+    </div>
+
+    <div id="tab-inst-desk" class="tab-pane" style="font-size:0.88rem; line-height:1.6; color:#cbd5e1;">
+      <p style="margin-bottom:8px;"><strong style="color:var(--cyan);">Aim &amp; Alternating Pull:</strong> Click the 3D view to look around with your mouse (or drag to look). Aim the center reticle at any hold within reach and click <strong>Left Mouse Button</strong> (Left Hand) or <strong>Right Mouse Button</strong> (Right Hand) to latch and pull yourself upward.</p>
+      <p style="margin-bottom:8px;"><strong style="color:var(--cyan);">Movement &amp; Jumps:</strong> Use <strong>W / A / S / D</strong> to walk on ground or 100m resting platforms, or to lean left/right while hanging. Press <strong>Space</strong> to jump or lunge upward to reach higher holds, <strong>Shift</strong> to release both hands, <strong>E</strong> to interact with checkpoint consoles, <strong>G</strong> to wave, and <strong>ESC</strong> to pause.</p>
+    </div>
+
+    <div id="tab-inst-holds" class="tab-pane" style="font-size:0.86rem; line-height:1.55; color:#cbd5e1;">
+      <div style="display:grid; gap:8px;">
+        <div class="field-row"><span style="color:#00f0ff; font-weight:800;">CYAN / GREEN JUGS</span><span>Large ergonomic holds with generous grip radius (Sections 1–10).</span></div>
+        <div class="field-row"><span style="color:#fb923c; font-weight:800;">AMBER CRIMPS</span><span>Smaller technical holds requiring closer aim (Section 4+).</span></div>
+        <div class="field-row"><span style="color:#ec4899; font-weight:800;">MAGENTA MOVING HOLDS</span><span>Gliding neon holds that carry you as they oscillate (Section 5+).</span></div>
+        <div class="field-row"><span style="color:#7dd3fc; font-weight:800;">FROST SLIPPERY HOLDS</span><span>Icy holds that slip after 2.4 seconds — keep moving! (Section 7+).</span></div>
+        <div class="field-row"><span style="color:#fbbf24; font-weight:800;">GOLDEN BONUS HOLDS</span><span>Rare energy crystals granting an upward surge boost &amp; achievement credit.</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Summit Victory Modal -->
+<div id="modal-summit" class="modal-backdrop hidden">
+  <div class="modal-box glass" style="text-align:center; width:min(520px, 94vw);">
+    <div class="pill gold" style="align-self:center;">1,000 METRES CONQUERED</div>
+    <div class="brand-title" style="font-size:2.4rem;">SUMMIT CHAMPION</div>
+    <div style="color:var(--text-dim); font-size:0.92rem;">
+      You reached the 1,000m Apex Observatory above the clouds!
+    </div>
+    <div id="summit-stats" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; text-align:left;"></div>
+    <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:8px;">
+      <button id="btn-summit-explore" class="btn btn-primary">Enjoy Panoramic View</button>
+      <button id="btn-summit-restart" class="btn">Climb Again</button>
+      <button id="btn-summit-home" class="btn btn-secondary">Home Screen</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================================
+     1. CONSTANTS, SECTIONS, PLAYLIST & ACHIEVEMENTS
+     ========================================================================= */
+  const WALL_HEIGHT = 1000;
+  const WALL_WIDTH = 14;
+  const WALL_Z = 0; // Front climbing surface is at z = 0; player climbs at z > 0
+
+  const SECTIONS = [
+    { index: 0, name: 'Neon Basecamp', min: 0, max: 100, color: 0x00f0ff, fog: 0x060b1d, skyTop: '#040818', skyBot: '#0f2347', desc: 'Wide ergonomic jugs and steady neon rails.' },
+    { index: 1, name: 'Cyber Conduit', min: 100, max: 200, color: 0x10b981, fog: 0x06161d, skyTop: '#051020', skyBot: '#0d3638', desc: 'Alternating left-right conduit ladders.' },
+    { index: 2, name: 'Pulse Corridor', min: 200, max: 300, color: 0xa855f7, fog: 0x120924, skyTop: '#09061c', skyBot: '#29124a', desc: 'Diagonal neon traverses and wider gaps.' },
+    { index: 3, name: 'Chrome Overhang', min: 300, max: 400, color: 0xf59e0b, fog: 0x1a111a, skyTop: '#0c0b24', skyBot: '#3b2434', desc: 'Compact crimps entering the lower cloud deck.' },
+    { index: 4, name: 'Cloudline Ascent', min: 400, max: 500, color: 0x38bdf8, fog: 0x0d1b36, skyTop: '#06132b', skyBot: '#1d4b7a', desc: 'Moving kinetic holds emerge above the clouds.' },
+    { index: 5, name: 'Stratosphere Shift', min: 500, max: 600, color: 0xec4899, fog: 0x1a0c2e, skyTop: '#05081a', skyBot: '#38134f', desc: 'Dynamic moving holds and tight vertical rhythms.' },
+    { index: 6, name: 'Cryo Spire', min: 600, max: 700, color: 0x7dd3fc, fog: 0x0a1c30, skyTop: '#030816', skyBot: '#133a5c', desc: 'Slippery frost holds appear — do not linger!' },
+    { index: 7, name: 'Solar Flare', min: 700, max: 800, color: 0xf97316, fog: 0x1f0d14, skyTop: '#040512', skyBot: '#471a1c', desc: 'High-speed moving holds and wide golden bonus leaps.' },
+    { index: 8, name: 'Void Approach', min: 800, max: 900, color: 0x818cf8, fog: 0x08071c, skyTop: '#02030c', skyBot: '#181442', desc: 'Near-space altitude with frost & kinetic combos.' },
+    { index: 9, name: 'Apex Gauntlet', min: 900, max: 1000, color: 0xfbbf24, fog: 0x060612, skyTop: '#010208', skyBot: '#1c1836', desc: 'Final 100m sprint to the 1,000m Summit Observatory.' }
+  ];
+
+  const MUSIC_TRACKS = [
+    { id: 1, title: '1. Jason Music – Hip Hop 80 BPM', url: 'https://neon-runner.omkarkadam.in/music/1-jasonmusic-hip-hop-80-bpm_melodic-beat-364162.mp3' },
+    { id: 2, title: '2. Olam Musicali – Neon Pulse', url: 'https://neon-runner.omkarkadam.in/music/2-olammusicali-neonpulse-sound-design-demo-543655.mp3' },
+    { id: 3, title: '3. Verzand – Horizon', url: 'https://neon-runner.omkarkadam.in/music/3-verzand-horizon-99058.mp3' },
+    { id: 4, title: '4. Neon Blades', url: 'https://neon-runner.omkarkadam.in/music/4-neon-blades-music.mp3' },
+    { id: 5, title: '5. ThisIsBeatKitchen – Forever Young', url: 'https://neon-runner.omkarkadam.in/music/5-thisisbeatkitchen-beatkitchen-forever-young-96-bpm-372181.mp3', isDefault: true },
+    { id: 6, title: '6. Eidunn – Hyron', url: 'https://neon-runner.omkarkadam.in/music/6-eidunn-hyron-18484.mp3' }
+  ];
+
+  const ACHIEVEMENTS_DEF = [
+    { id: 'first_100', name: 'First 100 Metres', desc: 'Reach the 100m resting platform.' },
+    { id: 'halfway_500', name: 'Halfway Hero', desc: 'Reach 500m altitude.' },
+    { id: 'almost_900', name: 'Almost There', desc: 'Reach the 900m checkpoint.' },
+    { id: 'summit_1000', name: 'Summit Champion', desc: 'Conquer the full 1,000m vertical wall.' },
+    { id: 'speed_climber', name: 'Speed Climber', desc: 'Complete any 100m section in under 45 seconds.' },
+    { id: 'no_fall', name: 'No-Fall Climber', desc: 'Reach 300m+ in a climb without a single fall.' },
+    { id: 'bonus_hunter', name: 'Energy Collector', desc: 'Grab 5 golden bonus holds in one climb.' },
+    { id: 'social_climber', name: 'Team Ascent', desc: 'Wave or celebrate with another climber in Multiplayer.' }
+  ];
+
+  /* =========================================================================
+     2. SAFE STORAGE & PERSISTENT STATE
+     ========================================================================= */
+  const STORAGE_KEY = 'vertical_1km_climb_save_v1';
+
+  const defaultSave = () => ({
+    highestCheckpoint: 0,
+    maxAltitude: 0,
+    totalDistanceClimbed: 0,
+    bestSummitTime: null,
+    summitCount: 0,
+    achievements: {},
+    playerName: 'Climber',
+    settings: {
+      trackIndex: 4, // Track 5 – Forever Young is DEFAULT
+      musicEnabled: true,
+      musicVolume: 0.55,
+      sfxEnabled: true,
+      sfxVolume: 0.75,
+      climbSensitivity: 1.15,
+      mouseSensitivity: 1.0,
+      showGuide: true
+    }
+  });
+
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultSave();
+      const parsed = JSON.parse(raw);
+      const base = defaultSave();
+      return {
+        ...base,
+        ...parsed,
+        achievements: { ...base.achievements, ...(parsed.achievements || {}) },
+        settings: { ...base.settings, ...(parsed.settings || {}) }
+      };
+    } catch (e) {
+      return defaultSave();
+    }
+  }
+
+  function persistSave() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+    } catch (e) {
+      // Ignore storage quota / sandbox restrictions gracefully
+    }
+  }
+
+  let saveData = loadSave();
+
+  /* =========================================================================
+     3. AUDIO MANAGER (6 MP3 PLAYLIST + WEB AUDIO SPATIAL SFX)
+     ========================================================================= */
+  const AudioManager = {
+    bgAudio: new Audio(),
+    isPlaying: false,
+    ctx: null,
+    windGain: null,
+    windNode: null,
+
+    init() {
+      this.bgAudio.loop = true;
+      this.bgAudio.crossOrigin = 'anonymous';
+      this.bgAudio.preload = 'none';
+      this.bgAudio.volume = saveData.settings.musicVolume;
+      this.setTrack(saveData.settings.trackIndex, false);
+
+      this.bgAudio.addEventListener('play', () => {
+        this.isPlaying = true;
+        this.updateMusicUI('PLAYING · LOOP');
+      });
+      this.bgAudio.addEventListener('pause', () => {
+        this.isPlaying = false;
+        this.updateMusicUI('PAUSED');
+      });
+      this.bgAudio.addEventListener('error', () => {
+        this.updateMusicUI('STREAM UNAVAILABLE');
+      });
+    },
+
+    ensureCtx() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          this.ctx = new AC();
+        }
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      return this.ctx;
+    },
+
+    setTrack(index, autoPlay) {
+      const safeIdx = ((index % MUSIC_TRACKS.length) + MUSIC_TRACKS.length) % MUSIC_TRACKS.length;
+      saveData.settings.trackIndex = safeIdx;
+      persistSave();
+      const track = MUSIC_TRACKS[safeIdx];
+      this.bgAudio.src = track.url;
+      this.bgAudio.loop = true;
+      this.bgAudio.volume = saveData.settings.musicEnabled ? saveData.settings.musicVolume : 0;
+      const nowEl = document.getElementById('music-now-playing');
+      if (nowEl) nowEl.textContent = track.title;
+      this.renderTrackList();
+      if (autoPlay && saveData.settings.musicEnabled) {
+        this.playMusic();
+      }
+    },
+
+    playMusic() {
+      if (!saveData.settings.musicEnabled) return;
+      this.bgAudio.volume = saveData.settings.musicVolume;
+      const p = this.bgAudio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          this.updateMusicUI('TAP PLAY TO START');
+        });
+      }
+    },
+
+    togglePlayPause() {
+      if (!saveData.settings.musicEnabled) {
+        saveData.settings.musicEnabled = true;
+        persistSave();
+      }
+      if (this.bgAudio.paused) {
+        this.playMusic();
+      } else {
+        this.bgAudio.pause();
+      }
+      this.syncButtons();
+    },
+
+    toggleMusicEnabled() {
+      saveData.settings.musicEnabled = !saveData.settings.musicEnabled;
+      persistSave();
+      if (saveData.settings.musicEnabled) {
+        this.playMusic();
+      } else {
+        this.bgAudio.pause();
+      }
+      this.syncButtons();
+    },
+
+    setMusicVolume(v) {
+      saveData.settings.musicVolume = Math.max(0, Math.min(1, v));
+      this.bgAudio.volume = saveData.settings.musicEnabled ? saveData.settings.musicVolume : 0;
+      persistSave();
+    },
+
+    updateMusicUI(statusText) {
+      const pill = document.getElementById('music-status-pill');
+      if (pill) pill.textContent = statusText;
+      this.syncButtons();
+    },
+
+    syncButtons() {
+      const enBtn = document.getElementById('music-toggle-enable');
+      if (enBtn) enBtn.textContent = saveData.settings.musicEnabled ? 'Music: Enabled' : 'Music: Disabled';
+      const hudBtn = document.getElementById('hud-btn-music');
+      if (hudBtn) hudBtn.textContent = saveData.settings.musicEnabled && !this.bgAudio.paused ? 'Music: ON' : 'Music: OFF';
+    },
+
+    renderTrackList() {
+      const container = document.getElementById('music-track-list');
+      if (!container) return;
+      container.innerHTML = '';
+      MUSIC_TRACKS.forEach((tr, idx) => {
+        const div = document.createElement('div');
+        div.className = 'track-item' + (idx === saveData.settings.trackIndex ? ' active' : '');
+        div.innerHTML = `<span>${tr.title}${tr.isDefault ? ' ★' : ''}</span><span style="font-size:0.7rem; opacity:0.75;">${idx === saveData.settings.trackIndex ? 'SELECTED' : 'PLAY'}</span>`;
+        div.addEventListener('click', () => {
+          this.playSfx('click');
+          this.setTrack(idx, true);
+        });
+        container.appendChild(div);
+      });
+    },
+
+    playSfx(type, worldPos) {
+      if (!saveData.settings.sfxEnabled) return;
+      const ctx = this.ensureCtx();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const vol = saveData.settings.sfxVolume;
+      if (vol <= 0.001) return;
+
+      // Optional spatial panner for VR / 3D positioning
+      let dest = ctx.destination;
+      if (worldPos && ctx.createPanner && playerRig) {
+        try {
+          const panner = ctx.createPanner();
+          panner.panningModel = 'HRTF';
+          panner.distanceModel = 'inverse';
+          panner.refDistance = 1;
+          panner.maxDistance = 30;
+          const relX = worldPos.x - playerRig.position.x;
+          const relY = worldPos.y - (playerRig.position.y + 1.5);
+          const relZ = worldPos.z - playerRig.position.z;
+          panner.positionX.setValueAtTime(relX, now);
+          panner.positionY.setValueAtTime(relY, now);
+          panner.positionZ.setValueAtTime(relZ, now);
+          panner.connect(ctx.destination);
+          dest = panner;
+        } catch (e) {
+          dest = ctx.destination;
+        }
+      }
+
+      const tone = (freq, endFreq, dur, oscType, gainPeak, delay = 0) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = oscType;
+        osc.frequency.setValueAtTime(freq, now + delay);
+        if (endFreq !== freq) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + delay + dur);
+        }
+        g.gain.setValueAtTime(0.0001, now + delay);
+        g.gain.linearRampToValueAtTime(gainPeak * vol, now + delay + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
+        osc.connect(g);
+        g.connect(dest);
+        osc.start(now + delay);
+        osc.stop(now + delay + dur + 0.02);
+      };
+
+      switch (type) {
+        case 'grab':
+          tone(180, 320, 0.09, 'triangle', 0.35);
+          tone(520, 680, 0.06, 'sine', 0.16, 0.015);
+          break;
+        case 'bonus':
+          tone(523.25, 1046.5, 0.22, 'sine', 0.3);
+          tone(659.25, 1318.5, 0.25, 'triangle', 0.22, 0.06);
+          break;
+        case 'release':
+          tone(280, 140, 0.08, 'sine', 0.18);
+          break;
+        case 'pull':
+          tone(240, 390, 0.12, 'sine', 0.12);
+          break;
+        case 'slip_warn':
+          tone(740, 600, 0.07, 'sawtooth', 0.12);
+          break;
+        case 'recover':
+          tone(120, 260, 0.16, 'triangle', 0.45);
+          tone(440, 660, 0.18, 'sine', 0.24, 0.04);
+          break;
+        case 'fall':
+          tone(240, 75, 0.42, 'sawtooth', 0.16);
+          break;
+        case 'checkpoint':
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+            tone(f, f * 1.01, 0.32, 'triangle', 0.26, i * 0.09);
+          });
+          break;
+        case 'summit':
+          [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((f, i) => {
+            tone(f, f * 1.02, 0.55, 'triangle', 0.28, i * 0.1);
+          });
+          break;
+        case 'achievement':
+          tone(660, 880, 0.18, 'sine', 0.25, 0);
+          tone(880, 1320, 0.26, 'triangle', 0.25, 0.1);
+          break;
+        case 'mp_join':
+          tone(440, 660, 0.14, 'sine', 0.22, 0);
+          tone(660, 880, 0.18, 'sine', 0.22, 0.1);
+          break;
+        case 'mp_leave':
+          tone(520, 310, 0.2, 'sine', 0.2, 0);
+          break;
+        case 'click':
+          tone(620, 780, 0.045, 'sine', 0.14);
+          break;
+      }
+    }
+  };
+
+  /* =========================================================================
+     4. THREE.JS SCENE, PROCEDURAL TEXTURES & 1KM ENVIRONMENT
+     ========================================================================= */
+  let scene, camera, renderer, clock;
+  let playerRig; // Holds camera + VR controllers + desktop hands
+  let wallGroup, holdsGroup, platformsGroup, cloudsGroup, starsPoints, skylineGroup, summitBeacon;
+  let wallSections = [];
+  let climbingHolds = []; // Data objects + meshes
+  let platforms = []; // 0m ground + 100..1000m resting decks
+  let vrControllers = [];
+  let vrHandMeshes = [];
+  let desktopLeftHand, desktopRightHand;
+  let vrHudMesh, vrHudCanvas, vrHudCtx, vrHudTex;
+  let targetRingMesh;
+  let fireworksParticles = [];
+
+  // Shared hold geometries & materials for high Quest 3 FPS
+  const holdGeos = {};
+  const holdMats = {};
+
+  function createWallTexture(accentHex) {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = '#0c1224';
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Subtle hexagonal / industrial panel grid
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.lineWidth = 2;
+    for (let x = 0; x <= 512; x += 64) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke();
+    }
+    for (let y = 0; y <= 512; y += 64) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+    }
+
+    // Diagonal structural braces
+    ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(512, 512);
+    ctx.moveTo(512, 0); ctx.lineTo(0, 512);
+    ctx.stroke();
+
+    // Glowing neon conduit strips
+    const hexStr = '#' + accentHex.toString(16).padStart(6, '0');
+    ctx.strokeStyle = hexStr;
+    ctx.globalAlpha = 0.65;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(10, 10, 492, 492);
+    ctx.beginPath();
+    ctx.moveTo(256, 0); ctx.lineTo(256, 512);
+    ctx.stroke();
+
+    // Grip surface speckle
+    ctx.globalAlpha = 0.14;
+    ctx.fillStyle = '#94a3b8';
+    for (let i = 0; i < 600; i++) {
+      ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 12);
+    return tex;
+  }
+
+  function createAltitudeSignTexture(text, subText, accentHex) {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 192;
+    const ctx = c.getContext('2d');
+    const hexStr = '#' + accentHex.toString(16).padStart(6, '0');
+
+    ctx.fillStyle = 'rgba(6, 10, 26, 0.92)';
+    ctx.fillRect(0, 0, 512, 192);
+    ctx.strokeStyle = hexStr;
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, 500, 180);
+
+    ctx.fillStyle = hexStr;
+    ctx.font = 'bold 64px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 256, 74);
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.fillText(subText, 256, 140);
+
+    return new THREE.CanvasTexture(c);
+  }
+
+  function initThree() {
+    const container = document.getElementById('game-canvas-container');
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x060b1d);
+    scene.fog = new THREE.FogExp2(0x060b1d, 0.0052);
+
+    camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 1200);
+    camera.position.set(0, 1.65, 0);
+
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.xr.enabled = true;
+    renderer.xr.setReferenceSpaceType('local-floor');
+    container.appendChild(renderer.domElement);
+
+    clock = new THREE.Clock();
+
+    // Lighting
+    const hemiLight = new THREE.HemisphereLight(0x88ccff, 0x161233, 0.95);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+    dirLight.position.set(22, 80, 35);
+    scene.add(dirLight);
+
+    // Player Rig
+    playerRig = new THREE.Group();
+    playerRig.position.set(0, 0, 2.2);
+    playerRig.add(camera);
+    scene.add(playerRig);
+
+    // Local follow light so holds are always crisply lit at all 1,000 metres
+    const climberLight = new THREE.PointLight(0x00f0ff, 1.15, 28, 1.5);
+    climberLight.position.set(0, 2.2, 2.4);
+    playerRig.add(climberLight);
+
+    // Build World
+    buildSharedHoldAssets();
+    buildGroundAndSkyline();
+    buildKilometreWall();
+    buildRestingPlatforms();
+    buildClimbingHolds();
+    buildAtmosphereAndClouds();
+    buildHandsAndTargetRing();
+    setupVRControllers();
+
+    window.addEventListener('resize', onWindowResize);
+  }
+
+  function buildSharedHoldAssets() {
+    holdGeos.jug = new THREE.BoxGeometry(0.44, 0.2, 0.22);
+    holdGeos.crimp = new THREE.BoxGeometry(0.32, 0.13, 0.16);
+    holdGeos.moving = new THREE.CylinderGeometry(0.22, 0.22, 0.18, 8);
+    holdGeos.moving.rotateX(Math.PI / 2);
+    holdGeos.slippery = new THREE.DodecahedronGeometry(0.2, 0);
+    holdGeos.bonus = new THREE.OctahedronGeometry(0.26, 0);
+
+    holdMats.jug = new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x005566, roughness: 0.35, metalness: 0.2 });
+    holdMats.jugAlt = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x064e3b, roughness: 0.35, metalness: 0.2 });
+    holdMats.crimp = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0x7c2d12, roughness: 0.4, metalness: 0.3 });
+    holdMats.moving = new THREE.MeshStandardMaterial({ color: 0xec4899, emissive: 0x831843, roughness: 0.25, metalness: 0.5 });
+    holdMats.slippery = new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x0284c7, roughness: 0.08, metalness: 0.7 });
+    holdMats.bonus = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xb45309, roughness: 0.15, metalness: 0.8 });
+  }
+
+  function buildGroundAndSkyline() {
+    skylineGroup = new THREE.Group();
+    scene.add(skylineGroup);
+
+    // Basecamp plaza
+    const groundGeo = new THREE.CircleGeometry(95, 48);
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x080d1e, roughness: 0.85, metalness: 0.2 });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = 0;
+    skylineGroup.add(ground);
+
+    const gridHelper = new THREE.GridHelper(120, 48, 0x00f0ff, 0x1e293b);
+    gridHelper.position.y = 0.02;
+    skylineGroup.add(gridHelper);
+
+    // Neon start arch
+    const archMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+    const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(0.4, 8, 0.4), archMat);
+    leftPillar.position.set(-7.6, 4, 2.2);
+    const rightPillar = leftPillar.clone();
+    rightPillar.position.x = 7.6;
+    const topBeam = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.4, 0.4), archMat);
+    topBeam.position.set(0, 8, 2.2);
+    skylineGroup.add(leftPillar, rightPillar, topBeam);
+
+    // Distant cyberpunk skyline towers around perimeter
+    const bldgMat = new THREE.MeshStandardMaterial({ color: 0x0c1328, emissive: 0x0b1636, roughness: 0.7 });
+    const bldgGeo = new THREE.BoxGeometry(1, 1, 1);
+    for (let i = 0; i < 42; i++) {
+      const angle = (i / 42) * Math.PI * 2;
+      const dist = 58 + (i % 4) * 26;
+      const bx = Math.cos(angle) * dist;
+      const bz = Math.sin(angle) * dist;
+      if (Math.abs(bx) < 18 && bz < 18 && bz > -18) continue;
+      const h = 25 + ((i * 37) % 130);
+      const w = 8 + ((i * 13) % 14);
+      const m = new THREE.Mesh(bldgGeo, bldgMat);
+      m.scale.set(w, h, w);
+      m.position.set(bx, h / 2, bz);
+      skylineGroup.add(m);
+
+      // Rooftop neon trim
+      const trim = new THREE.Mesh(
+        new THREE.BoxGeometry(w + 0.3, 0.8, w + 0.3),
+        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x00f0ff : 0xa855f7 })
+      );
+      trim.position.set(bx, h, bz);
+      skylineGroup.add(trim);
+    }
+  }
+
+  function buildKilometreWall() {
+    wallGroup = new THREE.Group();
+    scene.add(wallGroup);
+
+    // 10 stacked 100m tower sections = exact 1,000m vertical height
+    SECTIONS.forEach((sec) => {
+      const tex = createWallTexture(sec.color);
+      const mat = new THREE.MeshStandardMaterial({
+        map: tex,
+        roughness: 0.65,
+        metalness: 0.35
+      });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(WALL_WIDTH, 100, 4), mat);
+      mesh.position.set(0, sec.min + 50, WALL_Z - 2);
+      wallGroup.add(mesh);
+      wallSections.push(mesh);
+
+      // Glowing vertical neon rails on left and right edges of wall
+      const railMat = new THREE.MeshBasicMaterial({ color: sec.color });
+      const railGeo = new THREE.BoxGeometry(0.28, 100, 0.35);
+      const leftRail = new THREE.Mesh(railGeo, railMat);
+      leftRail.position.set(-WALL_WIDTH / 2 - 0.14, sec.min + 50, WALL_Z + 0.05);
+      const rightRail = new THREE.Mesh(railGeo, railMat);
+      rightRail.position.set(WALL_WIDTH / 2 + 0.14, sec.min + 50, WALL_Z + 0.05);
+      wallGroup.add(leftRail, rightRail);
+
+      // Mid-section 50m altitude marker banner on the wall
+      const midY = sec.min + 50;
+      const signTex = createAltitudeSignTexture(`${midY}M`, sec.name.toUpperCase(), sec.color);
+      const signMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.4, 1.6),
+        new THREE.MeshBasicMaterial({ map: signTex, transparent: true })
+      );
+      signMesh.position.set(0, midY, WALL_Z + 0.03);
+      wallGroup.add(signMesh);
+    });
+  }
+
+  function buildRestingPlatforms() {
+    platformsGroup = new THREE.Group();
+    scene.add(platformsGroup);
+
+    // Ground platform reference (0m)
+    platforms.push({ y: 0, width: 90, depth: 90, isGround: true });
+
+    // Dedicated waiting platforms every 100 metres (100m .. 1000m)
+    for (let y = 100; y <= WALL_HEIGHT; y += 100) {
+      const isSummit = y === WALL_HEIGHT;
+      const sec = SECTIONS[Math.min(SECTIONS.length - 1, Math.floor((y - 1) / 100))];
+      const pWidth = isSummit ? 22 : 14;
+      const pDepth = isSummit ? 18 : 7.5;
+
+      const deckGroup = new THREE.Group();
+      deckGroup.position.set(0, y, WALL_Z);
+
+      // Main futuristic deck floor
+      const deckMat = new THREE.MeshStandardMaterial({
+        color: isSummit ? 0x1e1b4b : 0x0f172a,
+        emissive: isSummit ? 0x312e81 : 0x082f49,
+        roughness: 0.35,
+        metalness: 0.65
+      });
+
+      const deckGeo = isSummit
+        ? new THREE.CylinderGeometry(12, 10, 0.8, 32)
+        : new THREE.BoxGeometry(pWidth, 0.6, pDepth);
+
+      const deckMesh = new THREE.Mesh(deckGeo, deckMat);
+      deckMesh.position.set(0, -0.3, isSummit ? 4 : pDepth / 2 + 0.1);
+      deckGroup.add(deckMesh);
+
+      // Neon perimeter trim
+      const trimMat = new THREE.MeshBasicMaterial({ color: isSummit ? 0xfbbf24 : sec.color });
+      if (!isSummit) {
+        const frontTrim = new THREE.Mesh(new THREE.BoxGeometry(pWidth + 0.2, 0.18, 0.18), trimMat);
+        frontTrim.position.set(0, 0.02, pDepth + 0.1);
+        deckGroup.add(frontTrim);
+
+        // Glass safety railings (back/sides so player can step off easily)
+        const railGlassMat = new THREE.MeshBasicMaterial({ color: sec.color, transparent: true, opacity: 0.22 });
+        const backRail = new THREE.Mesh(new THREE.BoxGeometry(pWidth, 1.05, 0.08), railGlassMat);
+        backRail.position.set(0, 0.55, pDepth);
+        deckGroup.add(backRail);
+
+        // Futuristic seating benches on left and right of resting deck
+        const benchMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: 0x0f172a, metalness: 0.7, roughness: 0.3 });
+        [-4.5, 4.5].forEach((bx) => {
+          const bench = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.45, 0.85), benchMat);
+          bench.position.set(bx, 0.22, pDepth - 1.6);
+          deckGroup.add(bench);
+        });
+
+        // Interactive Continue Climbing glowing terminal
+        const consoleMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(1.1, 1.35, 0.5),
+          new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x0088aa, roughness: 0.2 })
+        );
+        consoleMesh.position.set(4.8, 0.68, 1.6);
+        deckGroup.add(consoleMesh);
+      } else {
+        // 1,000m Summit Golden Observatory Beacon & Trophy Pedestal
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(11.8, 0.2, 12, 48),
+          new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(0, 0.1, 4);
+        deckGroup.add(ring);
+
+        const pedestal = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.1, 1.4, 1.2, 16),
+          new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0x78350f, metalness: 0.8, roughness: 0.2 })
+        );
+        pedestal.position.set(0, 0.6, 5);
+        deckGroup.add(pedestal);
+
+        const trophy = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.9, 0),
+          new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x0284c7, metalness: 0.9, roughness: 0.1 })
+        );
+        trophy.position.set(0, 2.2, 5);
+        deckGroup.add(trophy);
+
+        summitBeacon = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.45, 1.4, 140, 16, 1, true),
+          new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.24, side: THREE.DoubleSide })
+        );
+        summitBeacon.position.set(0, 70, 5);
+        deckGroup.add(summitBeacon);
+      }
+
+      // Holographic Checkpoint Sign
+      const label = isSummit ? '1,000M SUMMIT' : `${y}M CHECKPOINT`;
+      const sub = isSummit ? 'APEX OBSERVATORY' : `RESTING DECK · ${sec.name.toUpperCase()}`;
+      const signTex = createAltitudeSignTexture(label, sub, isSummit ? 0xfbbf24 : sec.color);
+      const sign = new THREE.Mesh(
+        new THREE.PlaneGeometry(5.6, 2.0),
+        new THREE.MeshBasicMaterial({ map: signTex, transparent: true })
+      );
+      sign.position.set(0, 2.6, 0.15);
+      deckGroup.add(sign);
+
+      platformsGroup.add(deckGroup);
+      platforms.push({ y, width: pWidth, depth: pDepth, isSummit });
+    }
+  }
+
+  function buildClimbingHolds() {
+    holdsGroup = new THREE.Group();
+    scene.add(holdsGroup);
+    climbingHolds = [];
+
+    // Deterministic seeded PRNG so all multiplayer peers share the exact same 1,000m hold layout!
+    let seed = 133742;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    let holdId = 0;
+    for (let secIdx = 0; secIdx < 10; secIdx++) {
+      const baseY = secIdx * 100;
+      // Progressive vertical spacing (always physically climbable: 0.95m to 1.45m per step)
+      const stepY = 0.95 + secIdx * 0.048;
+      let y = baseY + 1.15;
+      let laneX = 0;
+      let sideToggle = 1;
+
+      while (y < baseY + 99.6) {
+        // Section-specific climbing patterns
+        if (secIdx === 0) {
+          // Wide friendly path
+          laneX = Math.sin(y * 0.14) * 3.0;
+        } else if (secIdx === 1) {
+          // Alternating left/right ladder
+          sideToggle *= -1;
+          laneX = sideToggle * (1.2 + rand() * 1.4);
+        } else if (secIdx === 2) {
+          // Diagonal sweeps
+          laneX = Math.sin(y * 0.09) * 4.8;
+        } else {
+          // Progressive winding route
+          laneX += (rand() - 0.5) * (2.2 + secIdx * 0.22);
+          laneX = Math.max(-5.4, Math.min(5.4, laneX));
+        }
+
+        // Primary hold on route + optional secondary branch hold for choice/fairness
+        const holdsAtRow = secIdx < 3 ? 2 : (rand() < 0.55 ? 2 : 1);
+        for (let k = 0; k < holdsAtRow; k++) {
+          const hx = k === 0
+            ? laneX + (rand() - 0.5) * 0.65
+            : Math.max(-5.8, Math.min(5.8, laneX + (k === 1 ? (laneX > 0 ? -1.9 : 1.9) : 0) + (rand() - 0.5) * 0.8));
+          const hy = y + (k === 1 ? (rand() - 0.5) * 0.35 : 0);
+
+          // Determine hold type based on section difficulty
+          let type = 'jug';
+          const r = rand();
+          if (r < 0.035 && y > 30) {
+            type = 'bonus';
+          } else if (secIdx >= 6 && r < 0.28) {
+            type = 'slippery';
+          } else if (secIdx >= 4 && r < 0.45 && k === 0) {
+            type = 'moving';
+          } else if (secIdx >= 3 && r < 0.72) {
+            type = 'crimp';
+          } else {
+            type = 'jug';
+          }
+
+          const geo = holdGeos[type];
+          const mat = type === 'jug' ? (holdId % 2 === 0 ? holdMats.jug : holdMats.jugAlt) : holdMats[type];
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.set(hx, hy, WALL_Z + 0.14);
+          mesh.visible = hy < 95; // Initially cull far holds for Quest 3 FPS
+          holdsGroup.add(mesh);
+
+          climbingHolds.push({
+            id: holdId++,
+            type,
+            baseX: hx,
+            baseY: hy,
+            x: hx,
+            y: hy,
+            z: WALL_Z + 0.14,
+            moveAmp: type === 'moving' ? (0.85 + rand() * 0.9) : 0,
+            moveSpeed: type === 'moving' ? (0.9 + secIdx * 0.12) : 0,
+            movePhase: rand() * Math.PI * 2,
+            grabRadius: type === 'crimp' ? 0.38 : 0.48,
+            mesh
+          });
+        }
+
+        y += stepY;
+      }
+    }
+  }
+
+  function buildAtmosphereAndClouds() {
+    cloudsGroup = new THREE.Group();
+    scene.add(cloudsGroup);
+
+    const cloudMat = new THREE.MeshBasicMaterial({
+      color: 0x93c5fd,
+      transparent: true,
+      opacity: 0.16,
+      depthWrite: false
+    });
+    const cloudGeo = new THREE.BoxGeometry(1, 1, 1);
+
+    // Cloud banks at 320m, 540m, 760m
+    [320, 540, 760].forEach((cy, layerIdx) => {
+      for (let i = 0; i < 24; i++) {
+        const ang = (i / 24) * Math.PI * 2;
+        const rad = 24 + (i % 4) * 18;
+        const m = new THREE.Mesh(cloudGeo, cloudMat);
+        m.scale.set(14 + (i % 5) * 6, 2.5 + (i % 3) * 1.8, 12 + (i % 4) * 5);
+        m.position.set(Math.cos(ang) * rad, cy + ((i % 5) - 2) * 8, Math.sin(ang) * rad);
+        m.userData = { speed: 0.4 + layerIdx * 0.25, ang, rad };
+        cloudsGroup.add(m);
+      }
+    });
+
+    // High-altitude starfield (visible above 400m)
+    const starCount = 900;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      const r = 420;
+      starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      starPos[i * 3 + 1] = 550 + r * Math.cos(phi);
+      starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const starMat = new THREE.PointsMaterial({ color: 0xe0f2fe, size: 1.8, transparent: true, opacity: 0.15 });
+    starsPoints = new THREE.Points(starGeo, starMat);
+    scene.add(starsPoints);
+  }
+
+  function buildHandsAndTargetRing() {
+    // Magnetic target indicator ring on aimed hold
+    targetRingMesh = new THREE.Mesh(
+      new THREE.RingGeometry(0.28, 0.36, 24),
+      new THREE.MeshBasicMaterial({ color: 0x00f0ff, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+    );
+    targetRingMesh.visible = false;
+    scene.add(targetRingMesh);
+
+    // Desktop first-person stylized cyber hands
+    const makeHand = (colorHex) => {
+      const g = new THREE.Group();
+      const palm = new THREE.Mesh(
+        new THREE.BoxGeometry(0.11, 0.14, 0.06),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: colorHex, emissiveIntensity: 0.45, metalness: 0.7, roughness: 0.25 })
+      );
+      const knuckle = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 0.04, 0.08),
+        new THREE.MeshBasicMaterial({ color: colorHex })
+      );
+      knuckle.position.y = 0.06;
+      g.add(palm, knuckle);
+      return g;
+    };
+
+    desktopLeftHand = makeHand(0x00f0ff);
+    desktopRightHand = makeHand(0xa855f7);
+    scene.add(desktopLeftHand, desktopRightHand);
+
+    // Diegetic 3D Floating VR HUD (attached to playerRig, visible only in VR)
+    vrHudCanvas = document.createElement('canvas');
+    vrHudCanvas.width = 512;
+    vrHudCanvas.height = 192;
+    vrHudCtx = vrHudCanvas.getContext('2d');
+    vrHudTex = new THREE.CanvasTexture(vrHudCanvas);
+    vrHudMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.62, 0.23),
+      new THREE.MeshBasicMaterial({ map: vrHudTex, transparent: true, opacity: 0.92 })
+    );
+    vrHudMesh.position.set(0, 2.08, -1.05);
+    vrHudMesh.rotation.x = 0.18;
+    vrHudMesh.visible = false;
+    playerRig.add(vrHudMesh);
+  }
+
+  function updateVRHudCanvas() {
+    if (!vrHudCtx || !renderer.xr.isPresenting) return;
+    const ctx = vrHudCtx;
+    ctx.clearRect(0, 0, 512, 192);
+    ctx.fillStyle = 'rgba(6, 11, 28, 0.85)';
+    ctx.fillRect(0, 0, 512, 192);
+    ctx.strokeStyle = '#00f0ff';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(4, 4, 504, 184);
+
+    const alt = Math.max(0, playerRig.position.y);
+    const sec = getSectionForY(alt);
+    ctx.fillStyle = '#00f0ff';
+    ctx.font = 'bold 54px sans-serif';
+    ctx.fillText(`${alt.toFixed(1)} m`, 24, 68);
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.fillText(`${((alt / WALL_HEIGHT) * 100).toFixed(1)}% · ${sec.name}`, 24, 114);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '22px sans-serif';
+    ctx.fillText(`Time ${formatTime(gameState.climbTime)} · Next CP ${Math.max(0, (Math.floor(alt / 100) + 1) * 100 - alt).toFixed(0)}m`, 24, 158);
+    vrHudTex.needsUpdate = true;
+  }
+
+  /* =========================================================================
+     5. META QUEST 3 WEBXR CONTROLLERS & PHYSICAL CLIMBING
+     ========================================================================= */
+  const vrHandsState = [
+    { grabbedHold: null, prevLocalPos: new THREE.Vector3(), velHistory: [], slipTimer: 0, gamepad: null },
+    { grabbedHold: null, prevLocalPos: new THREE.Vector3(), velHistory: [], slipTimer: 0, gamepad: null }
+  ];
+
+  function setupVRControllers() {
+    for (let i = 0; i < 2; i++) {
+      const controller = renderer.xr.getController(i);
+      const handColor = i === 0 ? 0x00f0ff : 0xa855f7;
+
+      const glove = new THREE.Mesh(
+        new THREE.BoxGeometry(0.11, 0.12, 0.16),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: handColor, emissiveIntensity: 0.7, metalness: 0.6, roughness: 0.2 })
+      );
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.08, 0.012, 8, 20),
+        new THREE.MeshBasicMaterial({ color: handColor })
+      );
+      glove.add(ring);
+      controller.add(glove);
+
+      // Subtle ray pointer for VR menus
+      const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -4)]);
+      const rayLine = new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: handColor, transparent: true, opacity: 0.45 }));
+      controller.add(rayLine);
+
+      controller.addEventListener('connected', (ev) => {
+        vrHandsState[i].gamepad = ev.data ? ev.data.gamepad : null;
+      });
+      controller.addEventListener('disconnected', () => {
+        vrHandsState[i].gamepad = null;
+      });
+
+      const onGrabStart = () => tryVRGrab(i);
+      const onGrabEnd = () => releaseVRGrab(i);
+
+      controller.addEventListener('selectstart', onGrabStart);
+      controller.addEventListener('squeezestart', onGrabStart);
+      controller.addEventListener('selectend', onGrabEnd);
+      controller.addEventListener('squeezeend', onGrabEnd);
+
+      playerRig.add(controller);
+      vrControllers.push(controller);
+      vrHandMeshes.push(glove);
+    }
+
+    renderer.xr.addEventListener('sessionstart', () => {
+      vrHudMesh.visible = true;
+      desktopLeftHand.visible = false;
+      desktopRightHand.visible = false;
+      if (gameState.mode === 'home') {
+        startClimbSession(false);
+      }
+      showToast('VR Active – Reach & squeeze Grip/Trigger to climb!');
+    });
+
+    renderer.xr.addEventListener('sessionend', () => {
+      vrHudMesh.visible = false;
+      desktopLeftHand.visible = true;
+      desktopRightHand.visible = true;
+      vrHandsState[0].grabbedHold = null;
+      vrHandsState[1].grabbedHold = null;
+    });
+  }
+
+  function pulseHaptics(handIdx, intensity = 0.55, duration = 45) {
+    const gp = vrHandsState[handIdx] && vrHandsState[handIdx].gamepad;
+    if (gp && gp.hapticActuators && gp.hapticActuators.length > 0) {
+      try {
+        gp.hapticActuators[0].pulse(intensity, duration);
+      } catch (e) {}
+    }
+  }
+
+  function tryVRGrab(handIdx) {
+    if (gameState.paused || gameState.mode !== 'playing') return;
+    const ctrl = vrControllers[handIdx];
+    const worldPos = new THREE.Vector3();
+    ctrl.getWorldPosition(worldPos);
+
+    let bestHold = null;
+    let bestDist = 0.62; // Comfortable physical reach tolerance
+    for (let i = 0; i < climbingHolds.length; i++) {
+      const h = climbingHolds[i];
+      if (Math.abs(h.y - worldPos.y) > 1.5) continue;
+      const d = Math.hypot(h.x - worldPos.x, h.y - worldPos.y, h.z - worldPos.z);
+      if (d < bestDist + h.grabRadius * 0.35) {
+        bestDist = d;
+        bestHold = h;
+      }
+    }
+
+    if (bestHold) {
+      const wasFalling = gameState.velocity.y < -4.2;
+      vrHandsState[handIdx].grabbedHold = bestHold;
+      vrHandsState[handIdx].prevLocalPos.copy(ctrl.position);
+      vrHandsState[handIdx].velHistory = [];
+      vrHandsState[handIdx].slipTimer = bestHold.type === 'slippery' ? 2.4 : 0;
+      gameState.velocity.set(0, 0, 0);
+
+      if (bestHold.type === 'bonus') {
+        handleBonusHold(bestHold);
+      } else if (wasFalling) {
+        AudioManager.playSfx('recover', worldPos);
+        pulseHaptics(handIdx, 0.95, 110);
+        showToast('Mid-Air Recovery!');
+      } else {
+        AudioManager.playSfx('grab', worldPos);
+        pulseHaptics(handIdx, 0.55, 45);
+      }
+      vrHandMeshes[handIdx].scale.setScalar(0.84);
+    }
+  }
+
+  function releaseVRGrab(handIdx) {
+    const hs = vrHandsState[handIdx];
+    if (!hs.grabbedHold) return;
+    hs.grabbedHold = null;
+    vrHandMeshes[handIdx].scale.setScalar(1.0);
+    AudioManager.playSfx('release');
+    pulseHaptics(handIdx, 0.25, 25);
+
+    // Apply throw momentum if releasing final hand
+    const other = vrHandsState[1 - handIdx];
+    if (!other.grabbedHold && hs.velHistory.length > 0) {
+      const avg = new THREE.Vector3();
+      hs.velHistory.forEach((v) => avg.add(v));
+      avg.divideScalar(hs.velHistory.length);
+      gameState.velocity.copy(avg).clampLength(0, 9.5);
+    }
+  }
+
+  async function enterVRMode() {
+    AudioManager.playSfx('click');
+    if (!navigator.xr) {
+      showToast('WebXR not detected in this browser. Playable on Desktop or Meta Quest 3 Browser!');
+      return;
+    }
+    try {
+      const supported = await navigator.xr.isSessionSupported('immersive-vr');
+      if (!supported) {
+        showToast('No VR headset connected. Continuing in Desktop 3D mode.');
+        return;
+      }
+      const session = await navigator.xr.requestSession('immersive-vr', {
+        optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
+      });
+      renderer.xr.setSession(session);
+    } catch (e) {
+      showToast('Could not start VR session: ' + (e.message || 'Check Quest 3 permissions'));
+    }
+  }
+
+  /* =========================================================================
+     6. GAME STATE, PHYSICS & DESKTOP CLIMBING MECHANICS
+     ========================================================================= */
+  const gameState = {
+    mode: 'home', // 'home' | 'playing' | 'summit'
+    paused: false,
+    velocity: new THREE.Vector3(),
+    onGround: true,
+    climbTime: 0,
+    sectionStartTime: 0,
+    lastCheckpoint: 0,
+    highestYThisClimb: 0,
+    fallsThisClimb: 0,
+    bonusHoldsGrabbed: new Set(),
+    isFalling: false,
+    fallStartY: 0,
+    lastAltForSpeed: 0,
+    speedSmooth: 0,
+    activeAction: 'idle', // 'idle' | 'climbing' | 'resting' | 'falling' | 'waving' | 'celebrating'
+    emoteTimer: 0
+  };
+
+  // Desktop look & hands state
+  const desk = {
+    yaw: 0,
+    pitch: 0.16,
+    keys: {},
+    pointerLocked: false,
+    dragging: false,
+    lastMouseX: 0,
+    lastMouseY: 0,
+    aimedHold: null,
+    leftHold: null,
+    rightHold: null,
+    leftSlip: 0,
+    rightSlip: 0,
+    pullTarget: null
+  };
+
+  function getSectionForY(y) {
+    const idx = Math.max(0, Math.min(SECTIONS.length - 1, Math.floor(Math.max(0, y) / 100)));
+    return SECTIONS[idx];
+  }
+
+  function handleBonusHold(hold) {
+    if (gameState.bonusHoldsGrabbed.has(hold.id)) {
+      AudioManager.playSfx('grab');
+      return;
+    }
+    gameState.bonusHoldsGrabbed.add(hold.id);
+    AudioManager.playSfx('bonus');
+    gameState.velocity.y = Math.max(gameState.velocity.y, 4.5);
+    playerRig.position.y = Math.min(WALL_HEIGHT, playerRig.position.y + 0.9);
+    showToast('Golden Energy Hold! +Boost', true);
+    if (gameState.bonusHoldsGrabbed.size >= 5) {
+      unlockAchievement('bonus_hunter');
+    }
+  }
+
+  function setupDesktopInputs() {
+    const dom = renderer.domElement;
+
+    dom.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    dom.addEventListener('mousedown', (e) => {
+      if (gameState.mode !== 'playing' || gameState.paused) return;
+      AudioManager.ensureCtx();
+
+      // Request pointer lock on click if not locked, while also allowing immediate grab
+      if (!desk.pointerLocked && dom.requestPointerLock) {
+        try { dom.requestPointerLock(); } catch (err) {}
+      }
+
+      if (e.button === 0) {
+        desk.dragging = true;
+        desk.lastMouseX = e.clientX;
+        desk.lastMouseY = e.clientY;
+        desktopGrabToggle('left');
+      } else if (e.button === 2) {
+        desktopGrabToggle('right');
+      }
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0) desk.dragging = false;
+    });
+
+    document.addEventListener('pointerlockchange', () => {
+      desk.pointerLocked = document.pointerLockElement === dom;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (gameState.mode !== 'playing' || gameState.paused || renderer.xr.isPresenting) return;
+      const sens = 0.0024 * saveData.settings.mouseSensitivity;
+      if (desk.pointerLocked) {
+        desk.yaw -= e.movementX * sens;
+        desk.pitch = Math.max(-1.25, Math.min(1.42, desk.pitch - e.movementY * sens));
+      } else if (desk.dragging) {
+        const dx = e.clientX - desk.lastMouseX;
+        const dy = e.clientY - desk.lastMouseY;
+        desk.lastMouseX = e.clientX;
+        desk.lastMouseY = e.clientY;
+        desk.yaw -= dx * sens * 1.4;
+        desk.pitch = Math.max(-1.25, Math.min(1.42, desk.pitch - dy * sens * 1.4));
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      const code = e.code;
+      desk.keys[code] = true;
+
+      if (code === 'Escape') {
+        if (gameState.mode === 'playing') {
+          togglePause();
+        }
+        return;
+      }
+
+      if (gameState.mode !== 'playing' || gameState.paused) return;
+
+      if (code === 'Space') {
+        e.preventDefault();
+        if (gameState.onGround) {
+          gameState.velocity.y = 6.2;
+          gameState.onGround = false;
+          AudioManager.playSfx('pull');
+        } else if (desk.leftHold || desk.rightHold) {
+          // Dyno lunge upward while climbing!
+          releaseDesktopHands(false);
+          gameState.velocity.y = 5.6 * Math.min(1.25, saveData.settings.climbSensitivity);
+          AudioManager.playSfx('pull');
+        }
+      } else if (code === 'ShiftLeft' || code === 'ShiftRight') {
+        releaseDesktopHands(true);
+      } else if (code === 'KeyE') {
+        interactNearby();
+      } else if (code === 'KeyG') {
+        triggerEmote('waving', 'You waved to nearby climbers!');
+      } else if (code === 'KeyR') {
+        respawnAtCheckpoint();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      desk.keys[e.code] = false;
+    });
+  }
+
+  function findAimedHoldDesktop() {
+    const camPos = new THREE.Vector3();
+    camera.getWorldPosition(camPos);
+    const camDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion())).normalize();
+
+    let best = null;
+    let bestScore = Infinity;
+    const maxReach = 3.55 * Math.min(1.3, Math.max(0.85, saveData.settings.climbSensitivity));
+
+    for (let i = 0; i < climbingHolds.length; i++) {
+      const h = climbingHolds[i];
+      if (Math.abs(h.y - camPos.y) > maxReach + 0.5) continue;
+      const toHold = new THREE.Vector3(h.x - camPos.x, h.y - camPos.y, h.z - camPos.z);
+      const dist = toHold.length();
+      if (dist > maxReach) continue;
+      toHold.divideScalar(dist);
+      const dot = camDir.dot(toHold);
+      if (dot < 0.84) continue;
+      const score = (1 - dot) * 4.5 + dist * 0.12;
+      if (score < bestScore) {
+        bestScore = score;
+        best = h;
+      }
+    }
+    return best;
+  }
+
+  function desktopGrabToggle(side) {
+    const holdKey = side === 'left' ? 'leftHold' : 'rightHold';
+    const slipKey = side === 'left' ? 'leftSlip' : 'rightSlip';
+    const aimed = desk.aimedHold;
+
+    if (aimed) {
+      const wasFalling = gameState.velocity.y < -4.2;
+      desk[holdKey] = aimed;
+      desk[slipKey] = aimed.type === 'slippery' ? 2.5 : 0;
+      gameState.velocity.set(0, 0, 0);
+      gameState.onGround = false;
+
+      // Compute smooth pull target so climber rises naturally toward the grabbed hold
+      const pullY = Math.max(0.2, aimed.y - 1.15);
+      desk.pullTarget = new THREE.Vector3(
+        Math.max(-6.2, Math.min(6.2, aimed.x + (side === 'left' ? 0.25 : -0.25))),
+        pullY,
+        WALL_Z + 1.05
+      );
+
+      if (aimed.type === 'bonus') {
+        handleBonusHold(aimed);
+      } else if (wasFalling) {
+        AudioManager.playSfx('recover');
+        showToast('Mid-Air Recovery!');
+      } else {
+        AudioManager.playSfx('grab');
+      }
+    } else if (desk[holdKey]) {
+      desk[holdKey] = null;
+      desk[slipKey] = 0;
+      AudioManager.playSfx('release');
+    }
+  }
+
+  function releaseDesktopHands(playSound) {
+    const hadAny = !!(desk.leftHold || desk.rightHold);
+    desk.leftHold = null;
+    desk.rightHold = null;
+    desk.leftSlip = 0;
+    desk.rightSlip = 0;
+    desk.pullTarget = null;
+    if (hadAny && playSound) AudioManager.playSfx('release');
+  }
+
+  function interactNearby() {
+    const banner = document.getElementById('checkpoint-banner');
+    if (!banner.classList.contains('hidden')) {
+      banner.classList.add('hidden');
+      showToast('Continuing ascent!');
+      AudioManager.playSfx('click');
+      return;
+    }
+    if (gameState.onGround && playerRig.position.y >= 99) {
+      triggerEmote('celebrating', 'Celebrating at the resting platform!');
+    }
+  }
+
+  function triggerEmote(type, msg) {
+    gameState.activeAction = type;
+    gameState.emoteTimer = 2.4;
+    AudioManager.playSfx('click');
+    showToast(msg);
+    if (Multiplayer.getPeerCount() > 0) {
+      unlockAchievement('social_climber');
+    }
+  }
+
+  /* =========================================================================
+     7. CHECKPOINTS, ACHIEVEMENTS & SUMMIT LOGIC
+     ========================================================================= */
+  function checkMilestones() {
+    const y = playerRig.position.y;
+
+    if (y > gameState.highestYThisClimb) {
+      const gained = y - gameState.highestYThisClimb;
+      saveData.totalDistanceClimbed += gained;
+      gameState.highestYThisClimb = y;
+      if (y > saveData.maxAltitude) {
+        saveData.maxAltitude = y;
+      }
+    }
+
+    // Check 100m checkpoints
+    const cpLevel = Math.floor((y + 0.35) / 100) * 100;
+    if (cpLevel >= 100 && cpLevel > gameState.lastCheckpoint && cpLevel <= WALL_HEIGHT) {
+      const secDur = gameState.climbTime - gameState.sectionStartTime;
+      gameState.sectionStartTime = gameState.climbTime;
+      gameState.lastCheckpoint = cpLevel;
+
+      if (cpLevel > saveData.highestCheckpoint) {
+        saveData.highestCheckpoint = cpLevel;
+      }
+      persistSave();
+
+      if (cpLevel >= 100) unlockAchievement('first_100');
+      if (cpLevel >= 300 && gameState.fallsThisClimb === 0) unlockAchievement('no_fall');
+      if (cpLevel >= 500) unlockAchievement('halfway_500');
+      if (cpLevel >= 900) unlockAchievement('almost_900');
+      if (secDur > 0 && secDur <= 45) unlockAchievement('speed_climber');
+
+      if (cpLevel >= WALL_HEIGHT) {
+        triggerSummitVictory();
+      } else {
+        AudioManager.playSfx('checkpoint');
+        pulseHaptics(0, 0.85, 160);
+        pulseHaptics(1, 0.85, 160);
+        showCheckpointBanner(cpLevel);
+      }
+    }
+  }
+
+  function showCheckpointBanner(cpMeters) {
+    const nextSec = SECTIONS[Math.min(SECTIONS.length - 1, Math.floor(cpMeters / 100))];
+    document.getElementById('cp-banner-title').textContent = `${cpMeters} METRES COMPLETE!`;
+    document.getElementById('cp-banner-desc').textContent =
+      `Checkpoint saved. Rest on the platform or step back to the wall for Section ${nextSec.index + 1}: ${nextSec.name} (${nextSec.min}–${nextSec.max}m).`;
+    document.getElementById('checkpoint-banner').classList.remove('hidden');
+  }
+
+  function triggerSummitVictory() {
+    gameState.mode = 'summit';
+    releaseDesktopHands(false);
+    AudioManager.playSfx('summit');
+    pulseHaptics(0, 1.0, 260);
+    pulseHaptics(1, 1.0, 260);
+    unlockAchievement('summit_1000');
+
+    saveData.summitCount += 1;
+    if (saveData.bestSummitTime === null || gameState.climbTime < saveData.bestSummitTime) {
+      saveData.bestSummitTime = gameState.climbTime;
+    }
+    persistSave();
+
+    spawnSummitFireworks();
+
+    if (document.pointerLockElement) {
+      try { document.exitPointerLock(); } catch (e) {}
+    }
+
+    document.getElementById('checkpoint-banner').classList.add('hidden');
+    document.getElementById('summit-stats').innerHTML = `
+      <div class="field-row"><span>Summit Time</span><strong style="color:var(--cyan);">${formatTime(gameState.climbTime)}</strong></div>
+      <div class="field-row"><span>Personal Best</span><strong style="color:var(--gold);">${formatTime(saveData.bestSummitTime)}</strong></div>
+      <div class="field-row"><span>Total Falls</span><strong>${gameState.fallsThisClimb}</strong></div>
+      <div class="field-row"><span>Bonus Holds</span><strong>${gameState.bonusHoldsGrabbed.size}</strong></div>
+    `;
+    document.getElementById('modal-summit').classList.remove('hidden');
+  }
+
+  function spawnSummitFireworks() {
+    const colors = [0x00f0ff, 0xfbbf24, 0xec4899, 0xa855f7, 0x10b981];
+    for (let b = 0; b < 5; b++) {
+      const origin = new THREE.Vector3((b - 2) * 4.5, 1004 + (b % 2) * 3, 5);
+      for (let i = 0; i < 18; i++) {
+        const m = new THREE.Mesh(
+          new THREE.SphereGeometry(0.14, 6, 6),
+          new THREE.MeshBasicMaterial({ color: colors[(b + i) % colors.length] })
+        );
+        m.position.copy(origin);
+        const vel = new THREE.Vector3((Math.random() - 0.5) * 9, Math.random() * 7 + 2, (Math.random() - 0.5) * 9);
+        scene.add(m);
+        fireworksParticles.push({ mesh: m, vel, life: 3.5 + Math.random() * 1.5 });
+      }
+    }
+  }
+
+  function unlockAchievement(id) {
+    if (saveData.achievements[id]) return;
+    const def = ACHIEVEMENTS_DEF.find((a) => a.id === id);
+    if (!def) return;
+    saveData.achievements[id] = Date.now();
+    persistSave();
+    AudioManager.playSfx('achievement');
+    showToast(`Achievement Unlocked: ${def.name}`, true);
+  }
+
+  function respawnAtCheckpoint() {
+    releaseDesktopHands(false);
+    vrHandsState[0].grabbedHold = null;
+    vrHandsState[1].grabbedHold = null;
+    const cpY = gameState.lastCheckpoint;
+    playerRig.position.set(0, cpY + 0.05, cpY === 0 ? 2.4 : 3.2);
+    gameState.velocity.set(0, 0, 0);
+    gameState.onGround = true;
+    gameState.isFalling = false;
+    AudioManager.playSfx('click');
+    showToast(`Respawned at ${cpY}m Checkpoint`);
+  }
+
+  /* =========================================================================
+     8. MULTIPLAYER ENGINE (PEERJS WEBRTC + 3D AVATARS + DEMO BOT)
+     ========================================================================= */
+  const Multiplayer = {
+    peer: null,
+    isHost: false,
+    roomCode: null,
+    connections: new Map(), // peerId -> DataConnection
+    remotePlayers: new Map(), // peerId -> { name, x, y, z, alt, state, color, avatarGroup, labelTex, lastSeen }
+    botEnabled: false,
+    botData: { id: 'ai-bot-nova', name: 'Nova (AI)', x: -2.2, y: 0, z: 1.3, alt: 0, state: 'climbing', phase: 0 },
+    lastBroadcast: 0,
+
+    generateCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    },
+
+    setStatus(pillText, detailText) {
+      const p = document.getElementById('mp-status-pill');
+      const d = document.getElementById('mp-status-text');
+      if (p) p.textContent = pillText;
+      if (d) d.textContent = detailText;
+    },
+
+    createRoom() {
+      if (typeof Peer === 'undefined') {
+        this.setStatus('UNAVAILABLE', 'PeerJS library unavailable. You can still test with the AI Climbing Partner!');
+        showToast('WebRTC library offline – try AI Climbing Partner');
+        return;
+      }
+      this.leaveRoom(false);
+      const code = this.generateCode();
+      const peerId = 'vertical1km-' + code;
+      this.setStatus('CONNECTING...', `Creating room ${code}...`);
+
+      try {
+        this.peer = new Peer(peerId);
+        this.peer.on('open', () => {
+          this.isHost = true;
+          this.roomCode = code;
+          this.setStatus('HOSTING', `Room ${code} active! Share code with friends.`);
+          const box = document.getElementById('mp-room-code-display');
+          box.textContent = code;
+          box.classList.remove('hidden');
+          document.getElementById('btn-mp-copy').classList.remove('hidden');
+          document.getElementById('btn-mp-leave').classList.remove('hidden');
+          document.getElementById('hud-mp-panel').classList.remove('hidden');
+          showToast(`Multiplayer Room ${code} Created!`);
+        });
+
+        this.peer.on('connection', (conn) => {
+          this.attachConnection(conn);
+        });
+
+        this.peer.on('error', (err) => {
+          this.setStatus('ERROR', `Connection issue (${err.type || 'network'}). Retry or use AI Partner.`);
+        });
+
+        this.peer.on('disconnected', () => {
+          this.setStatus('RECONNECTING', 'Lost signaling connection, attempting reconnect...');
+          try { this.peer.reconnect(); } catch (e) {}
+        });
+      } catch (e) {
+        this.setStatus('OFFLINE', 'WebRTC blocked in this environment.');
+      }
+    },
+
+    joinRoom(rawCode) {
+      const code = (rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (code.length < 4) {
+        showToast('Enter a valid 6-character room code');
+        return;
+      }
+      if (typeof Peer === 'undefined') {
+        showToast('WebRTC library unavailable');
+        return;
+      }
+      this.leaveRoom(false);
+      this.setStatus('JOINING...', `Connecting to room ${code}...`);
+
+      try {
+        this.peer = new Peer();
+        this.peer.on('open', () => {
+          const hostId = 'vertical1km-' + code;
+          const conn = this.peer.connect(hostId, { reliable: false });
+          this.roomCode = code;
+          this.isHost = false;
+          this.attachConnection(conn);
+        });
+        this.peer.on('error', (err) => {
+          this.setStatus('FAILED', `Could not reach room ${code} (${err.type || 'unavailable'}).`);
+          showToast(`Could not join room ${code}`);
+        });
+      } catch (e) {
+        this.setStatus('OFFLINE', 'WebRTC join failed.');
+      }
+    },
+
+    attachConnection(conn) {
+      conn.on('open', () => {
+        this.connections.set(conn.peer, conn);
+        document.getElementById('btn-mp-leave').classList.remove('hidden');
+        document.getElementById('hud-mp-panel').classList.remove('hidden');
+        this.setStatus(this.isHost ? 'HOSTING' : 'CONNECTED', `Connected to Room ${this.roomCode}`);
+        AudioManager.playSfx('mp_join');
+        showToast('Climber connected to room!');
+      });
+
+      conn.on('data', (msg) => {
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.t === 'state') {
+          this.upsertRemotePlayer(msg.id, msg);
+          // Host relays state to other connected peers
+          if (this.isHost) {
+            this.connections.forEach((otherConn, pid) => {
+              if (pid !== conn.peer && otherConn.open) {
+                try { otherConn.send(msg); } catch (e) {}
+              }
+            });
+          }
+        }
+      });
+
+      conn.on('close', () => {
+        this.connections.delete(conn.peer);
+        this.removeRemotePlayer(conn.peer);
+        AudioManager.playSfx('mp_leave');
+        showToast('A climber left the room');
+      });
+    },
+
+    leaveRoom(notify = true) {
+      this.connections.forEach((c) => { try { c.close(); } catch (e) {} });
+      this.connections.clear();
+      if (this.peer) {
+        try { this.peer.destroy(); } catch (e) {}
+        this.peer = null;
+      }
+      this.remotePlayers.forEach((rp, id) => {
+        if (id !== this.botData.id) this.removeRemotePlayer(id);
+      });
+      this.roomCode = null;
+      this.isHost = false;
+      document.getElementById('mp-room-code-display').classList.add('hidden');
+      document.getElementById('btn-mp-copy').classList.add('hidden');
+      document.getElementById('btn-mp-leave').classList.add('hidden');
+      if (!this.botEnabled) {
+        document.getElementById('hud-mp-panel').classList.add('hidden');
+      }
+      this.setStatus('OFFLINE', 'Not connected to a room');
+      if (notify) showToast('Left multiplayer room');
+    },
+
+    toggleBot() {
+      this.botEnabled = !this.botEnabled;
+      const btn = document.getElementById('btn-mp-bot');
+      if (this.botEnabled) {
+        btn.textContent = 'Remove Bot';
+        this.botData.y = Math.max(0, playerRig.position.y);
+        this.upsertRemotePlayer(this.botData.id, {
+          id: this.botData.id,
+          name: this.botData.name,
+          x: this.botData.x,
+          y: this.botData.y,
+          z: 1.25,
+          alt: this.botData.y,
+          state: 'climbing'
+        });
+        document.getElementById('hud-mp-panel').classList.remove('hidden');
+        AudioManager.playSfx('mp_join');
+        showToast('AI Partner Nova joined the wall!');
+      } else {
+        btn.textContent = 'Add Bot';
+        this.removeRemotePlayer(this.botData.id);
+        if (this.connections.size === 0 && !this.roomCode) {
+          document.getElementById('hud-mp-panel').classList.add('hidden');
+        }
+        AudioManager.playSfx('mp_leave');
+      }
+    },
+
+    createAvatarMesh(name, colorHex) {
+      const group = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: colorHex, emissiveIntensity: 0.45, roughness: 0.35, metalness: 0.6 });
+      const glowMat = new THREE.MeshBasicMaterial({ color: colorHex });
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.72, 0.28), bodyMat);
+      torso.position.y = 1.05;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), bodyMat);
+      head.position.y = 1.62;
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.14), glowMat);
+      visor.position.set(0, 1.64, -0.11);
+
+      const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.55, 0.12), glowMat);
+      leftArm.position.set(-0.34, 1.38, -0.18);
+      const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.55, 0.12), glowMat);
+      rightArm.position.set(0.34, 1.38, -0.18);
+
+      // Nameplate sprite
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = 'rgba(5, 8, 20, 0.82)';
+      ctx.fillRect(0, 0, 256, 64);
+      ctx.strokeStyle = '#' + colorHex.toString(16).padStart(6, '0');
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, 252, 60);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 26px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(name.slice(0, 14), 128, 32);
+
+      const labelTex = new THREE.CanvasTexture(c);
+      const label = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.3, 0.32),
+        new THREE.MeshBasicMaterial({ map: labelTex, transparent: true, side: THREE.DoubleSide })
+      );
+      label.position.y = 2.08;
+
+      group.add(torso, head, visor, leftArm, rightArm, label);
+      group.userData = { leftArm, rightArm, label };
+      scene.add(group);
+      return group;
+    },
+
+    upsertRemotePlayer(id, data) {
+      let rp = this.remotePlayers.get(id);
+      if (!rp) {
+        const palette = [0xec4899, 0x10b981, 0xfbbf24, 0x38bdf8, 0xa855f7];
+        const color = palette[this.remotePlayers.size % palette.length];
+        const avatar = this.createAvatarMesh(data.name || 'Climber', color);
+        rp = {
+          id,
+          name: data.name || 'Climber',
+          targetPos: new THREE.Vector3(data.x || 0, data.y || 0, data.z || 1.2),
+          alt: data.alt || 0,
+          state: data.state || 'climbing',
+          color,
+          avatar,
+          lastSeen: performance.now()
+        };
+        this.remotePlayers.set(id, rp);
+      } else {
+        rp.name = data.name || rp.name;
+        rp.targetPos.set(data.x || 0, data.y || 0, data.z || 1.2);
+        rp.alt = data.alt || 0;
+        rp.state = data.state || 'climbing';
+        rp.lastSeen = performance.now();
+      }
+    },
+
+    removeRemotePlayer(id) {
+      const rp = this.remotePlayers.get(id);
+      if (rp && rp.avatar) {
+        scene.remove(rp.avatar);
+      }
+      this.remotePlayers.delete(id);
+    },
+
+    getPeerCount() {
+      return this.remotePlayers.size;
+    },
+
+    update(dt, nowMs) {
+      // Animate optional AI partner bot
+      if (this.botEnabled) {
+        this.botData.phase += dt * 1.9;
+        const atPlatform = Math.abs((this.botData.y % 100) - 100) < 0.8 && this.botData.y > 50;
+        if (this.botData.y < WALL_HEIGHT) {
+          this.botData.y = Math.min(WALL_HEIGHT, this.botData.y + dt * 1.45);
+        }
+        this.botData.x = Math.sin(this.botData.phase * 0.45) * 3.2;
+        const botState = atPlatform ? 'resting' : (Math.sin(this.botData.phase * 0.25) > 0.92 ? 'waving' : 'climbing');
+        this.upsertRemotePlayer(this.botData.id, {
+          id: this.botData.id,
+          name: this.botData.name,
+          x: this.botData.x,
+          y: this.botData.y,
+          z: WALL_Z + 1.1,
+          alt: this.botData.y,
+          state: botState
+        });
+      }
+
+      // Interpolate remote 3D avatars & arm climbing animation
+      const tSec = nowMs * 0.001;
+      this.remotePlayers.forEach((rp) => {
+        rp.avatar.position.lerp(rp.targetPos, Math.min(1, dt * 10));
+        const { leftArm, rightArm, label } = rp.avatar.userData;
+        if (rp.state === 'waving' || rp.state === 'celebrating') {
+          leftArm.position.y = 1.65 + Math.sin(tSec * 12) * 0.14;
+          rightArm.position.y = 1.65 + Math.cos(tSec * 12) * 0.14;
+        } else if (rp.state === 'climbing') {
+          leftArm.position.y = 1.42 + Math.sin(tSec * 5) * 0.18;
+          rightArm.position.y = 1.42 - Math.sin(tSec * 5) * 0.18;
+        } else {
+          leftArm.position.y = 1.1;
+          rightArm.position.y = 1.1;
+        }
+        label.lookAt(camera.getWorldPosition(new THREE.Vector3()));
+      });
+
+      // Broadcast our own state at ~15Hz when connected
+      if (this.connections.size > 0 && nowMs - this.lastBroadcast > 66) {
+        this.lastBroadcast = nowMs;
+        const packet = {
+          t: 'state',
+          id: this.peer ? this.peer.id : 'local',
+          name: saveData.playerName || 'Climber',
+          x: Number(playerRig.position.x.toFixed(2)),
+          y: Number(playerRig.position.y.toFixed(2)),
+          z: Number(playerRig.position.z.toFixed(2)),
+          alt: Number(Math.max(0, playerRig.position.y).toFixed(1)),
+          state: gameState.activeAction
+        };
+        this.connections.forEach((conn) => {
+          if (conn.open) {
+            try { conn.send(packet); } catch (e) {}
+          }
+        });
+      }
+    },
+
+    getRankedList() {
+      const list = [{
+        id: 'self',
+        name: (saveData.playerName || 'Climber') + ' (You)',
+        alt: Math.max(0, playerRig.position.y),
+        state: gameState.activeAction,
+        isSelf: true
+      }];
+      this.remotePlayers.forEach((rp) => {
+        list.push({ id: rp.id, name: rp.name, alt: rp.alt, state: rp.state, isSelf: false });
+      });
+      list.sort((a, b) => b.alt - a.alt);
+      return list;
+    }
+  };
+
+  /* =========================================================================
+     9. MAIN GAME LOOP (PHYSICS, HOLDS, ATMOSPHERE, HUD)
+     ========================================================================= */
+  let lastHudUpdate = 0;
+
+  function updateMovingHoldsAndCulling(elapsed, playerY) {
+    for (let i = 0; i < climbingHolds.length; i++) {
+      const h = climbingHolds[i];
+      const dy = Math.abs(h.baseY - playerY);
+      const shouldShow = dy < 72;
+      if (h.mesh.visible !== shouldShow) {
+        h.mesh.visible = shouldShow;
+      }
+      if (!shouldShow) continue;
+
+      if (h.type === 'moving') {
+        h.x = h.baseX + Math.sin(elapsed * h.moveSpeed + h.movePhase) * h.moveAmp;
+        h.mesh.position.x = h.x;
+      } else if (h.type === 'bonus') {
+        h.mesh.rotation.y = elapsed * 2.2;
+        h.mesh.rotation.x = elapsed * 1.1;
+      }
+    }
+  }
+
+  function updateAtmosphere(y) {
+    const sec = getSectionForY(y);
+    const targetFog = new THREE.Color(sec.fog);
+    scene.fog.color.lerp(targetFog, 0.03);
+    scene.background.lerp(targetFog, 0.03);
+
+    // Stars become bright as you climb above 400m
+    if (starsPoints) {
+      starsPoints.material.opacity = Math.max(0.12, Math.min(0.95, (y - 300) / 500));
+    }
+
+    // Gentle cloud drift
+    if (cloudsGroup) {
+      cloudsGroup.children.forEach((c) => {
+        c.userData.ang += 0.00025 * c.userData.speed;
+        c.position.x = Math.cos(c.userData.ang) * c.userData.rad;
+        c.position.z = Math.sin(c.userData.ang) * c.userData.rad;
+      });
+    }
+
+    if (summitBeacon) {
+      summitBeacon.rotation.y += 0.01;
+    }
+  }
+
+  function resolvePlatformCollision(prevY) {
+    const px = playerRig.position.x;
+    const pz = playerRig.position.z;
+    const py = playerRig.position.y;
+    let landed = false;
+
+    for (let i = 0; i < platforms.length; i++) {
+      const p = platforms[i];
+      const inX = Math.abs(px) <= p.width / 2 + 0.3;
+      const inZ = p.isGround ? (Math.hypot(px, pz) < 92) : (pz >= 0.4 && pz <= p.depth + 0.6);
+      if (inX && inZ && prevY >= p.y - 0.15 && py <= p.y + 0.08 && gameState.velocity.y <= 0) {
+        playerRig.position.y = p.y;
+        if (gameState.isFalling && gameState.fallStartY - p.y > 4.5) {
+          gameState.fallsThisClimb += 1;
+          AudioManager.playSfx('fall');
+        }
+        gameState.velocity.y = 0;
+        gameState.onGround = true;
+        gameState.isFalling = false;
+        landed = true;
+        break;
+      }
+    }
+    if (!landed) {
+      gameState.onGround = false;
+    }
+  }
+
+  function updateClimbingPhysics(dt) {
+    const prevY = playerRig.position.y;
+    const isVR = renderer.xr.isPresenting;
+
+    if (isVR) {
+      // VR Physical Hand-Delta Climbing
+      let grabbingCount = 0;
+      const pullDelta = new THREE.Vector3();
+
+      for (let i = 0; i < 2; i++) {
+        const hs = vrHandsState[i];
+        const ctrl = vrControllers[i];
+        if (!hs.grabbedHold) continue;
+
+        // Slippery frost hold timer
+        if (hs.grabbedHold.type === 'slippery') {
+          hs.slipTimer -= dt;
+          if (hs.slipTimer <= 0.8 && hs.slipTimer > 0 && Math.floor(hs.slipTimer * 6) !== Math.floor((hs.slipTimer + dt) * 6)) {
+            AudioManager.playSfx('slip_warn');
+            pulseHaptics(i, 0.35, 25);
+          }
+          if (hs.slipTimer <= 0) {
+            releaseVRGrab(i);
+            showToast('Slipped off frost hold!');
+            continue;
+          }
+        }
+
+        grabbingCount++;
+        const delta = new THREE.Vector3().subVectors(hs.prevLocalPos, ctrl.position);
+        delta.multiplyScalar(saveData.settings.climbSensitivity);
+        pullDelta.add(delta);
+
+        // Track throw momentum
+        const instVel = delta.clone().divideScalar(Math.max(0.008, dt));
+        hs.velHistory.push(instVel);
+        if (hs.velHistory.length > 5) hs.velHistory.shift();
+
+        // Carry player with moving holds
+        if (hs.grabbedHold.type === 'moving') {
+          pullDelta.x += Math.cos(clock.elapsedTime * hs.grabbedHold.moveSpeed + hs.grabbedHold.movePhase)
+            * hs.grabbedHold.moveAmp * hs.grabbedHold.moveSpeed * dt;
+        }
+
+        hs.prevLocalPos.copy(ctrl.position);
+      }
+
+      if (grabbingCount > 0) {
+        if (grabbingCount === 2) pullDelta.multiplyScalar(0.5);
+        playerRig.position.add(pullDelta);
+        gameState.velocity.set(0, 0, 0);
+        gameState.onGround = false;
+        gameState.isFalling = false;
+        gameState.activeAction = 'climbing';
+      } else {
+        applyGravityAndBounds(dt, prevY);
+      }
+    } else {
+      // Desktop Camera Rotation
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = desk.yaw;
+      camera.rotation.x = desk.pitch;
+
+      // Aimed hold detection
+      desk.aimedHold = findAimedHoldDesktop();
+      const reticle = document.getElementById('reticle');
+      const hint = document.getElementById('reticle-hint');
+      if (desk.aimedHold) {
+        targetRingMesh.visible = true;
+        targetRingMesh.position.set(desk.aimedHold.x, desk.aimedHold.y, desk.aimedHold.z + 0.14);
+        reticle.classList.add('targeted');
+        const labelMap = { jug: 'JUG', crimp: 'CRIMP', moving: 'MOVING HOLD', slippery: 'FROST HOLD', bonus: 'GOLD BONUS' };
+        hint.textContent = `LMB / RMB: GRAB ${labelMap[desk.aimedHold.type] || 'HOLD'}`;
+        hint.classList.add('visible');
+      } else {
+        targetRingMesh.visible = false;
+        reticle.classList.remove('targeted');
+        hint.classList.remove('visible');
+      }
+
+      const holdingLeft = !!desk.leftHold;
+      const holdingRight = !!desk.rightHold;
+      const isHolding = holdingLeft || holdingRight;
+      reticle.classList.toggle('grabbed', isHolding);
+
+      // Slippery hold countdown on desktop
+      if (desk.leftHold && desk.leftHold.type === 'slippery') {
+        desk.leftSlip -= dt;
+        if (desk.leftSlip <= 0) {
+          desk.leftHold = null;
+          AudioManager.playSfx('release');
+          showToast('Left hand slipped off frost hold!');
+        }
+      }
+      if (desk.rightHold && desk.rightHold.type === 'slippery') {
+        desk.rightSlip -= dt;
+        if (desk.rightSlip <= 0) {
+          desk.rightHold = null;
+          AudioManager.playSfx('release');
+          showToast('Right hand slipped off frost hold!');
+        }
+      }
+
+      if (desk.leftHold || desk.rightHold) {
+        gameState.isFalling = false;
+        gameState.activeAction = 'climbing';
+
+        // Follow moving hold horizontally
+        const activeHold = desk.rightHold || desk.leftHold;
+        if (desk.pullTarget) {
+          if (activeHold.type === 'moving') {
+            desk.pullTarget.x = Math.max(-6.2, Math.min(6.2, activeHold.x));
+          }
+          playerRig.position.lerp(desk.pullTarget, Math.min(1, dt * 6.5 * saveData.settings.climbSensitivity));
+        }
+
+        // Allow WASD subtle body leaning/pulling while hanging on holds
+        const leanSpeed = 2.6 * dt;
+        if (desk.keys['KeyA'] || desk.keys['ArrowLeft']) playerRig.position.x -= leanSpeed;
+        if (desk.keys['KeyD'] || desk.keys['ArrowRight']) playerRig.position.x += leanSpeed;
+        if (desk.keys['KeyW'] || desk.keys['ArrowUp']) playerRig.position.y += leanSpeed * 0.6;
+        if (desk.keys['KeyS'] || desk.keys['ArrowDown']) playerRig.position.y -= leanSpeed * 0.6;
+      } else {
+        // Walking on ground / resting platforms OR falling in air
+        const moveSpeed = (gameState.onGround ? 5.6 : 2.8) * dt;
+        const forward = new THREE.Vector3(-Math.sin(desk.yaw), 0, -Math.cos(desk.yaw));
+        const right = new THREE.Vector3(Math.cos(desk.yaw), 0, -Math.sin(desk.yaw));
+
+        if (desk.keys['KeyW'] || desk.keys['ArrowUp']) playerRig.position.addScaledVector(forward, moveSpeed);
+        if (desk.keys['KeyS'] || desk.keys['ArrowDown']) playerRig.position.addScaledVector(forward, -moveSpeed);
+        if (desk.keys['KeyA'] || desk.keys['ArrowLeft']) playerRig.position.addScaledVector(right, -moveSpeed);
+        if (desk.keys['KeyD'] || desk.keys['ArrowRight']) playerRig.position.addScaledVector(right, moveSpeed);
+
+        applyGravityAndBounds(dt, prevY);
+      }
+
+      // Position stylized first-person hands
+      updateDesktopHandsVisual();
+    }
+
+    // Wall front-plane constraint so climber never clips inside the wall
+    playerRig.position.z = Math.max(WALL_Z + 0.62, Math.min(18, playerRig.position.z));
+    playerRig.position.x = Math.max(-11, Math.min(11, playerRig.position.x));
+    playerRig.position.y = Math.max(0, Math.min(WALL_HEIGHT + 2, playerRig.position.y));
+
+    if (gameState.emoteTimer > 0) {
+      gameState.emoteTimer -= dt;
+    } else if (gameState.onGround) {
+      gameState.activeAction = playerRig.position.y >= 99 ? 'resting' : 'idle';
+    }
+
+    checkMilestones();
+  }
+
+  function applyGravityAndBounds(dt, prevY) {
+    gameState.velocity.y = Math.max(-28, gameState.velocity.y - 9.8 * dt);
+    playerRig.position.addScaledVector(gameState.velocity, dt);
+    resolvePlatformCollision(prevY);
+
+    if (!gameState.onGround && gameState.velocity.y < -3.5) {
+      if (!gameState.isFalling) {
+        gameState.isFalling = true;
+        gameState.fallStartY = playerRig.position.y;
+        AudioManager.playSfx('fall');
+      }
+      gameState.activeAction = 'falling';
+    }
+  }
+
+  function updateDesktopHandsVisual() {
+    const camPos = new THREE.Vector3();
+    camera.getWorldPosition(camPos);
+    const camQuat = camera.getWorldQuaternion(new THREE.Quaternion());
+
+    if (desk.leftHold) {
+      desktopLeftHand.position.set(desk.leftHold.x, desk.leftHold.y, desk.leftHold.z + 0.08);
+    } else {
+      const offL = new THREE.Vector3(-0.34, -0.26, -0.52).applyQuaternion(camQuat);
+      desktopLeftHand.position.copy(camPos).add(offL);
+    }
+    desktopLeftHand.quaternion.copy(camQuat);
+
+    if (desk.rightHold) {
+      desktopRightHand.position.set(desk.rightHold.x, desk.rightHold.y, desk.rightHold.z + 0.08);
+    } else {
+      const offR = new THREE.Vector3(0.34, -0.26, -0.52).applyQuaternion(camQuat);
+      desktopRightHand.position.copy(camPos).add(offR);
+    }
+    desktopRightHand.quaternion.copy(camQuat);
+
+    // Update hand HUD badges
+    const lBadge = document.getElementById('hand-left-badge');
+    const rBadge = document.getElementById('hand-right-badge');
+    lBadge.textContent = desk.leftHold ? (desk.leftHold.type === 'slippery' ? `L HAND: SLIP ${desk.leftSlip.toFixed(1)}s` : 'L HAND: LOCKED') : 'L HAND: FREE';
+    lBadge.className = 'hand-badge' + (desk.leftHold ? (desk.leftHold.type === 'slippery' ? ' active slipping' : ' active') : '');
+
+    rBadge.textContent = desk.rightHold ? (desk.rightHold.type === 'slippery' ? `R HAND: SLIP ${desk.rightSlip.toFixed(1)}s` : 'R HAND: LOCKED') : 'R HAND: FREE';
+    rBadge.className = 'hand-badge' + (desk.rightHold ? (desk.rightHold.type === 'slippery' ? ' active slipping' : ' active') : '');
+  }
+
+  function updateHUD(nowMs, dt) {
+    if (nowMs - lastHudUpdate < 90) return;
+    const elapsedHud = (nowMs - lastHudUpdate) / 1000;
+    lastHudUpdate = nowMs;
+
+    const alt = Math.max(0, playerRig.position.y);
+    const pct = Math.min(100, (alt / WALL_HEIGHT) * 100);
+    const rem = Math.max(0, WALL_HEIGHT - alt);
+    const sec = getSectionForY(alt);
+    const nextCp = Math.min(WALL_HEIGHT, (Math.floor(alt / 100) + 1) * 100);
+    const distNextCp = Math.max(0, nextCp - alt);
+
+    const instSpeed = elapsedHud > 0 ? Math.max(0, (alt - gameState.lastAltForSpeed) / elapsedHud) : 0;
+    gameState.speedSmooth = gameState.speedSmooth * 0.72 + instSpeed * 0.28;
+    gameState.lastAltForSpeed = alt;
+
+    document.getElementById('hud-altitude').textContent = alt.toFixed(1);
+    document.getElementById('hud-section').textContent = `Section ${sec.index + 1} · ${sec.name} (${sec.min}–${sec.max}m)`;
+    document.getElementById('hud-progress').textContent = `${pct.toFixed(1)}%`;
+    document.getElementById('hud-remaining').textContent = `${rem.toFixed(1)} m`;
+    document.getElementById('hud-next-cp').textContent = `${distNextCp.toFixed(1)} m`;
+    document.getElementById('hud-timer').textContent = formatTime(gameState.climbTime);
+    document.getElementById('hud-speed').textContent = `${gameState.speedSmooth.toFixed(1)} m/s`;
+    document.getElementById('hud-falls').textContent = String(gameState.fallsThisClimb);
+
+    // Vertical 1KM progress indicator
+    document.getElementById('vp-fill').style.height = `${pct}%`;
+    document.getElementById('vp-player-dot').style.bottom = `${pct}%`;
+
+    // Peer dots + live room leaderboard
+    const ranked = Multiplayer.getRankedList();
+    const peerDotsEl = document.getElementById('vp-peer-dots');
+    peerDotsEl.innerHTML = '';
+    ranked.forEach((p) => {
+      if (!p.isSelf) {
+        const dot = document.createElement('div');
+        dot.className = 'vp-peer-dot';
+        dot.style.bottom = `${Math.min(100, (p.alt / WALL_HEIGHT) * 100)}%`;
+        peerDotsEl.appendChild(dot);
+      }
+    });
+
+    if (!document.getElementById('hud-mp-panel').classList.contains('hidden')) {
+      document.getElementById('hud-mp-count').textContent = `${ranked.length} Online`;
+      const myRank = ranked.findIndex((r) => r.isSelf) + 1;
+      document.getElementById('hud-mp-rank').textContent = `Rank #${myRank} of ${ranked.length}`;
+      const listEl = document.getElementById('hud-mp-list');
+      listEl.innerHTML = ranked.slice(0, 5).map((r, i) => `
+        <div class="mp-row" style="color:${r.isSelf ? 'var(--cyan)' : 'var(--text-main)'}; font-weight:${r.isSelf ? '700' : '500'};">
+          <span>#${i + 1} ${escapeHtml(r.name)}</span>
+          <span>${r.alt.toFixed(0)}m</span>
+        </div>
+      `).join('');
+    }
+
+    updateVRHudCanvas();
+  }
+
+  function animate(nowMs) {
+    const dt = Math.min(0.05, clock.getDelta());
+    const elapsed = clock.elapsedTime;
+
+    if (gameState.mode === 'home') {
+      // Dramatic cinematic camera pan up the illuminated 1km wall on home screen
+      const camY = 12 + Math.sin(elapsed * 0.22) * 8 + (elapsed * 1.4) % 90;
+      playerRig.position.set(Math.sin(elapsed * 0.3) * 4.5, camY, 12.5);
+      camera.rotation.set(0.28, Math.sin(elapsed * 0.3) * 0.25, 0);
+      desktopLeftHand.visible = false;
+      desktopRightHand.visible = false;
+      updateMovingHoldsAndCulling(elapsed, camY);
+      updateAtmosphere(camY);
+    } else if (!gameState.paused) {
+      if (gameState.mode === 'playing') {
+        gameState.climbTime += dt;
+      }
+      if (!renderer.xr.isPresenting) {
+        desktopLeftHand.visible = true;
+        desktopRightHand.visible = true;
+      }
+      updateMovingHoldsAndCulling(elapsed, playerRig.position.y);
+      updateClimbingPhysics(dt);
+      updateAtmosphere(playerRig.position.y);
+      Multiplayer.update(dt, nowMs || performance.now());
+      updateHUD(nowMs || performance.now(), dt);
+    }
+
+    // Update summit fireworks
+    for (let i = fireworksParticles.length - 1; i >= 0; i--) {
+      const fp = fireworksParticles[i];
+      fp.life -= dt;
+      fp.vel.y -= 4.2 * dt;
+      fp.mesh.position.addScaledVector(fp.vel, dt);
+      if (fp.life <= 0) {
+        scene.remove(fp.mesh);
+        fireworksParticles.splice(i, 1);
+      }
+    }
+
+    renderer.render(scene, camera);
+  }
+
+  /* =========================================================================
+     10. UI FLOW, MODALS & EVENT LISTENERS
+     ========================================================================= */
+  function startClimbSession(resumeFromCheckpoint) {
+    AudioManager.ensureCtx();
+    AudioManager.playSfx('click');
+    AudioManager.playMusic();
+
+    const startY = resumeFromCheckpoint ? saveData.highestCheckpoint : 0;
+    gameState.mode = 'playing';
+    gameState.paused = false;
+    gameState.climbTime = 0;
+    gameState.sectionStartTime = 0;
+    gameState.lastCheckpoint = startY;
+    gameState.highestYThisClimb = startY;
+    gameState.fallsThisClimb = 0;
+    gameState.bonusHoldsGrabbed.clear();
+    gameState.velocity.set(0, 0, 0);
+    gameState.onGround = true;
+    gameState.isFalling = false;
+
+    releaseDesktopHands(false);
+    playerRig.position.set(0, startY + 0.05, startY === 0 ? 2.6 : 3.2);
+    desk.yaw = 0;
+    desk.pitch = 0.24;
+
+    document.getElementById('home-screen').classList.add('hidden');
+    document.getElementById('modal-multiplayer').classList.add('hidden');
+    document.getElementById('modal-summit').classList.add('hidden');
+    document.getElementById('checkpoint-banner').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+
+    showToast(resumeFromCheckpoint ? `Resumed from ${startY}m Checkpoint!` : 'Climb Started! Aim at a hold & click LMB / RMB');
+  }
+
+  function togglePause() {
+    if (gameState.mode !== 'playing') return;
+    gameState.paused = !gameState.paused;
+    const modal = document.getElementById('modal-pause');
+    if (gameState.paused) {
+      if (document.pointerLockElement) {
+        try { document.exitPointerLock(); } catch (e) {}
+      }
+      const alt = Math.max(0, playerRig.position.y);
+      const sec = getSectionForY(alt);
+      document.getElementById('pause-stats').textContent = `Altitude: ${alt.toFixed(1)}m · Section ${sec.index + 1}: ${sec.name} · Time: ${formatTime(gameState.climbTime)}`;
+      modal.classList.remove('hidden');
+    } else {
+      modal.classList.add('hidden');
+    }
+  }
+
+  function returnToHome() {
+    gameState.mode = 'home';
+    gameState.paused = false;
+    releaseDesktopHands(false);
+    if (document.pointerLockElement) {
+      try { document.exitPointerLock(); } catch (e) {}
+    }
+    document.getElementById('modal-pause').classList.add('hidden');
+    document.getElementById('modal-summit').classList.add('hidden');
+    document.getElementById('checkpoint-banner').classList.add('hidden');
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('home-screen').classList.remove('hidden');
+    refreshHomeResumeButton();
+  }
+
+  function refreshHomeResumeButton() {
+    const btn = document.getElementById('btn-resume-climb');
+    if (saveData.highestCheckpoint > 0) {
+      btn.disabled = false;
+      btn.textContent = `Resume Climb (${saveData.highestCheckpoint}m)`;
+    } else {
+      btn.disabled = true;
+      btn.textContent = 'Resume Climb (0m)';
+    }
+  }
+
+  function renderLeaderboardModal() {
+    // Solo records
+    const soloEl = document.getElementById('solo-records-content');
+    soloEl.innerHTML = `
+      <div class="ach-card"><div class="ach-desc">HIGHEST CHECKPOINT</div><div class="ach-name" style="color:var(--cyan); font-size:1.3rem;">${saveData.highestCheckpoint} m</div></div>
+      <div class="ach-card"><div class="ach-desc">MAX ALTITUDE REACHED</div><div class="ach-name" style="color:var(--cyan); font-size:1.3rem;">${saveData.maxAltitude.toFixed(1)} m</div></div>
+      <div class="ach-card"><div class="ach-desc">BEST SUMMIT TIME</div><div class="ach-name" style="color:var(--gold); font-size:1.3rem;">${saveData.bestSummitTime ? formatTime(saveData.bestSummitTime) : 'Not Yet'}</div></div>
+      <div class="ach-card"><div class="ach-desc">TOTAL VERTICAL CLIMBED</div><div class="ach-name" style="color:#d8b4fe; font-size:1.3rem;">${saveData.totalDistanceClimbed.toFixed(0)} m</div></div>
+    `;
+
+    // Multiplayer live room leaderboard
+    const mpEl = document.getElementById('mp-leaderboard-full');
+    const ranked = Multiplayer.getRankedList();
+    if (ranked.length <= 1 && !Multiplayer.roomCode) {
+      mpEl.innerHTML = `<div class="field-sub">No active multiplayer room. Open Multiplayer to create/join a room or add the AI Climbing Partner to see live synced rankings.</div>`;
+    } else {
+      mpEl.innerHTML = ranked.map((r, i) => `
+        <div class="field-row">
+          <div><strong style="color:${r.isSelf ? 'var(--cyan)' : '#fff'};">#${i + 1} ${escapeHtml(r.name)}</strong> <span class="field-sub">(${r.state})</span></div>
+          <strong style="color:var(--gold);">${r.alt.toFixed(1)} m</strong>
+        </div>
+      `).join('');
+    }
+
+    // Achievements
+    const achEl = document.getElementById('achievements-grid');
+    achEl.innerHTML = ACHIEVEMENTS_DEF.map((a) => {
+      const unlocked = !!saveData.achievements[a.id];
+      return `
+        <div class="ach-card ${unlocked ? 'unlocked' : ''}">
+          <div class="ach-name" style="color:${unlocked ? 'var(--gold)' : 'var(--text-main)'};">${unlocked ? '★ ' : '○ '}${a.name}</div>
+          <div class="ach-desc">${a.desc}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function showToast(message, isGold = false) {
+    const c = document.getElementById('toast-container');
+    const el = document.createElement('div');
+    el.className = 'toast' + (isGold ? ' gold' : '');
+    el.textContent = message;
+    c.appendChild(el);
+    setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transition = 'opacity 0.35s';
+      setTimeout(() => el.remove(), 360);
+    }, 3200);
+  }
+
+  function formatTime(sec) {
+    const s = Math.max(0, sec || 0);
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${String(m).padStart(2, '0')}:${rem < 10 ? '0' : ''}${rem.toFixed(1)}`;
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+
+  function copyToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast(`Copied room code: ${text}`)).catch(() => fallbackCopy(text));
+    } else {
+      fallbackCopy(text);
+    }
+  }
+
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); showToast(`Copied room code: ${text}`); } catch (e) {}
+    ta.remove();
+  }
+
+  function buildVerticalTicks() {
+    const track = document.getElementById('vp-track');
+    for (let i = 1; i <= 9; i++) {
+      const tick = document.createElement('div');
+      tick.className = 'vp-tick';
+      tick.style.bottom = `${i * 10}%`;
+      track.appendChild(tick);
+    }
+  }
+
+  function wireUI() {
+    buildVerticalTicks();
+    refreshHomeResumeButton();
+
+    // Home screen buttons
+    document.getElementById('btn-start-solo').addEventListener('click', () => startClimbSession(false));
+    document.getElementById('btn-resume-climb').addEventListener('click', () => startClimbSession(true));
+    document.getElementById('btn-multiplayer').addEventListener('click', () => {
+      AudioManager.playSfx('click');
+      document.getElementById('mp-player-name').value = saveData.playerName || 'Climber';
+      document.getElementById('modal-multiplayer').classList.remove('hidden');
+    });
+    document.getElementById('btn-enter-vr').addEventListener('click', enterVRMode);
+    document.getElementById('btn-settings').addEventListener('click', () => {
+      AudioManager.playSfx('click');
+      AudioManager.renderTrackList();
+      document.getElementById('modal-settings').classList.remove('hidden');
+    });
+    document.getElementById('btn-leaderboard').addEventListener('click', () => {
+      AudioManager.playSfx('click');
+      renderLeaderboardModal();
+      document.getElementById('modal-leaderboard').classList.remove('hidden');
+    });
+    document.getElementById('btn-instructions').addEventListener('click', () => {
+      AudioManager.playSfx('click');
+      document.getElementById('modal-instructions').classList.remove('hidden');
+    });
+
+    // HUD buttons
+    document.getElementById('hud-btn-vr').addEventListener('click', enterVRMode);
+    document.getElementById('hud-btn-wave').addEventListener('click', () => triggerEmote('waving', 'You waved!'));
+    document.getElementById('hud-btn-reset-cp').addEventListener('click', respawnAtCheckpoint);
+    document.getElementById('hud-btn-music').addEventListener('click', () => AudioManager.toggleMusicEnabled());
+    document.getElementById('hud-btn-pause').addEventListener('click', togglePause);
+
+    // Checkpoint banner
+    document.getElementById('btn-continue-climb').addEventListener('click', () => {
+      AudioManager.playSfx('click');
+      document.getElementById('checkpoint-banner').classList.add('hidden');
+    });
+    document.getElementById('btn-cp-celebrate').addEventListener('click', () => {
+      triggerEmote('celebrating', 'Checkpoint celebration!');
+    });
+
+    // Pause modal
+    document.getElementById('btn-pause-resume').addEventListener('click', togglePause);
+    document.getElementById('btn-pause-cp').addEventListener('click', () => {
+      togglePause();
+      respawnAtCheckpoint();
+    });
+    document.getElementById('btn-pause-settings').addEventListener('click', () => {
+      AudioManager.playSfx('click');
+      AudioManager.renderTrackList();
+      document.getElementById('modal-settings').classList.remove('hidden');
+    });
+    document.getElementById('btn-pause-restart').addEventListener('click', () => {
+      document.getElementById('modal-pause').classList.add('hidden');
+      startClimbSession(false);
+    });
+    document.getElementById('btn-pause-home').addEventListener('click', returnToHome);
+
+    // Summit modal
+    document.getElementById('btn-summit-explore').addEventListener('click', () => {
+      document.getElementById('modal-summit').classList.add('hidden');
+      gameState.mode = 'playing';
+    });
+    document.getElementById('btn-summit-restart').addEventListener('click', () => startClimbSession(false));
+    document.getElementById('btn-summit-home').addEventListener('click', returnToHome);
+
+    // Music player controls
+    document.getElementById('music-prev').addEventListener('click', () => {
+      AudioManager.playSfx('click');
+      AudioManager.setTrack(saveData.settings.trackIndex - 1, true);
+    });
+    document.getElementById('music-next').addEventListener('click', () => {
+      AudioManager.playSfx('click');
+      AudioManager.setTrack(saveData.settings.trackIndex + 1, true);
+    });
+    document.getElementById('music-play-pause').addEventListener('click', () => {
+      AudioManager.playSfx('click');
+      AudioManager.togglePlayPause();
+    });
+    document.getElementById('music-toggle-enable').addEventListener('click', () => {
+      AudioManager.playSfx('click');
+      AudioManager.toggleMusicEnabled();
+    });
+
+    // Sliders & toggles in Settings
+    const sMusic = document.getElementById('slider-music-vol');
+    sMusic.value = Math.round(saveData.settings.musicVolume * 100);
+    document.getElementById('val-music-vol').textContent = `${sMusic.value}%`;
+    sMusic.addEventListener('input', () => {
+      document.getElementById('val-music-vol').textContent = `${sMusic.value}%`;
+      AudioManager.setMusicVolume(Number(sMusic.value) / 100);
+    });
+
+    const sSfx = document.getElementById('slider-sfx-vol');
+    sSfx.value = Math.round(saveData.settings.sfxVolume * 100);
+    document.getElementById('val-sfx-vol').textContent = `${sSfx.value}%`;
+    sSfx.addEventListener('input', () => {
+      document.getElementById('val-sfx-vol').textContent = `${sSfx.value}%`;
+      saveData.settings.sfxVolume = Number(sSfx.value) / 100;
+      persistSave();
+    });
+
+    const sfxBtn = document.getElementById('sfx-toggle-enable');
+    sfxBtn.textContent = saveData.settings.sfxEnabled ? 'SFX: ON' : 'SFX: OFF';
+    sfxBtn.addEventListener('click', () => {
+      saveData.settings.sfxEnabled = !saveData.settings.sfxEnabled;
+      sfxBtn.textContent = saveData.settings.sfxEnabled ? 'SFX: ON' : 'SFX: OFF';
+      persistSave();
+      if (saveData.settings.sfxEnabled) AudioManager.playSfx('click');
+    });
+
+    const sSens = document.getElementById('slider-sensitivity');
+    sSens.value = Math.round(saveData.settings.climbSensitivity * 100);
+    document.getElementById('val-sensitivity').textContent = `${saveData.settings.climbSensitivity.toFixed(2)}x`;
+    sSens.addEventListener('input', () => {
+      saveData.settings.climbSensitivity = Number(sSens.value) / 100;
+      document.getElementById('val-sensitivity').textContent = `${saveData.settings.climbSensitivity.toFixed(2)}x`;
+      persistSave();
+    });
+
+    const sMouse = document.getElementById('slider-mouse-sens');
+    sMouse.value = Math.round(saveData.settings.mouseSensitivity * 100);
+    document.getElementById('val-mouse-sens').textContent = `${saveData.settings.mouseSensitivity.toFixed(2)}x`;
+    sMouse.addEventListener('input', () => {
+      saveData.settings.mouseSensitivity = Number(sMouse.value) / 100;
+      document.getElementById('val-mouse-sens').textContent = `${saveData.settings.mouseSensitivity.toFixed(2)}x`;
+      persistSave();
+    });
+
+    const guideBtn = document.getElementById('btn-toggle-guide');
+    const guideBox = document.getElementById('controls-guide-box');
+    const syncGuide = () => {
+      guideBtn.textContent = saveData.settings.showGuide ? 'Visible' : 'Hidden';
+      guideBox.style.display = saveData.settings.showGuide ? 'block' : 'none';
+    };
+    syncGuide();
+    guideBtn.addEventListener('click', () => {
+      saveData.settings.showGuide = !saveData.settings.showGuide;
+      persistSave();
+      syncGuide();
+    });
+
+    document.getElementById('btn-clear-save').addEventListener('click', () => {
+      saveData = defaultSave();
+      persistSave();
+      refreshHomeResumeButton();
+      AudioManager.setTrack(4, false);
+      showToast('Local progress & records reset');
+    });
+
+    // Multiplayer modal actions
+    document.getElementById('mp-player-name').addEventListener('input', (e) => {
+      saveData.playerName = e.target.value.trim() || 'Climber';
+      persistSave();
+    });
+    document.getElementById('btn-mp-create').addEventListener('click', () => {
+      AudioManager.playSfx('click');
+      Multiplayer.createRoom();
+    });
+    document.getElementById('btn-mp-copy').addEventListener('click', () => {
+      if (Multiplayer.roomCode) copyToClipboard(Multiplayer.roomCode);
+    });
+    document.getElementById('btn-mp-join').addEventListener('click', () => {
+      AudioManager.playSfx('click');
+      Multiplayer.joinRoom(document.getElementById('mp-join-code').value);
+    });
+    document.getElementById('btn-mp-bot').addEventListener('click', () => {
+      AudioManager.playSfx('click');
+      Multiplayer.toggleBot();
+    });
+    document.getElementById('btn-mp-leave').addEventListener('click', () => {
+      AudioManager.playSfx('click');
+      Multiplayer.leaveRoom(true);
+    });
+    document.getElementById('btn-mp-start-climb').addEventListener('click', () => {
+      startClimbSession(saveData.highestCheckpoint > 0);
+    });
+
+    // Close modal buttons
+    document.querySelectorAll('.close-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        AudioManager.playSfx('click');
+        const targetId = btn.getAttribute('data-close');
+        if (targetId === 'modal-pause') {
+          togglePause();
+        } else {
+          document.getElementById(targetId).classList.add('hidden');
+        }
+      });
+    });
+
+    // Tab switching inside modals
+    document.querySelectorAll('.tab-bar').forEach((bar) => {
+      bar.querySelectorAll('.tab-btn').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          AudioManager.playSfx('click');
+          const modal = bar.closest('.modal-box');
+          bar.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+          modal.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
+          tab.classList.add('active');
+          const pane = document.getElementById('tab-' + tab.getAttribute('data-tab'));
+          if (pane) pane.classList.add('active');
+        });
+      });
+    });
+
+    // Check WebXR availability badge on VR button
+    if (navigator.xr && navigator.xr.isSessionSupported) {
+      navigator.xr.isSessionSupported('immersive-vr').then((ok) => {
+        const vrBtn = document.getElementById('btn-enter-vr');
+        if (!ok && vrBtn) vrBtn.textContent = 'Enter VR (Quest 3 Ready)';
+      }).catch(() => {});
+    }
+  }
+
+  function onWindowResize() {
+    if (!camera || !renderer) return;
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+
+  /* =========================================================================
+     11. BOOTSTRAP WITH LOADING PROGRESS
+     ========================================================================= */
+  window.addEventListener('load', () => {
+    const bar = document.getElementById('loader-bar-fill');
+    const status = document.getElementById('loading-status');
+
+    const step = (pct, text, fn) => new Promise((resolve) => {
+      bar.style.width = pct + '%';
+      status.textContent = text;
+      setTimeout(() => {
+        if (fn) fn();
+        resolve();
+      }, 90);
+    });
+
+    step(25, 'Initializing Three.js & WebXR Engine...', () => {
+      initThree();
+    })
+      .then(() => step(55, 'Constructing 1,000m Wall, 10 Zones & Resting Decks...', () => {
+        setupDesktopInputs();
+      }))
+      .then(() => step(82, 'Loading Soundtrack (Default: Forever Young) & Spatial Audio...', () => {
+        AudioManager.init();
+        wireUI();
+      }))
+      .then(() => step(100, 'Ready for Ascent!', () => {
+        renderer.setAnimationLoop(animate);
+        document.getElementById('loading-screen').classList.add('hidden');
+        document.getElementById('home-screen').classList.remove('hidden');
+      }));
+  });
+})();
+</script>
+</body>
+</html>

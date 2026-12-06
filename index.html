@@ -533,9 +533,47 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Live User Counter (Top Right) */
+  #live-user-badge {
+    position: fixed;
+    top: 8px;
+    right: 14px;
+    z-index: 120;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(9, 14, 32, 0.82);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(0, 240, 255, 0.32);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+
+  .live-user-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: liveDotPulse 1.8s infinite ease-in-out;
+  }
+
+  @keyframes liveDotPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.8); }
+  }
+
   .hud-top-right {
     position: absolute;
-    top: 14px;
+    top: 40px;
     right: 68px;
     display: flex;
     flex-direction: column;
@@ -571,7 +609,7 @@
   /* Vertical 1KM Progress Bar */
   #vertical-progress {
     position: absolute;
-    top: 14px;
+    top: 40px;
     bottom: 14px;
     right: 14px;
     width: 42px;
@@ -936,6 +974,12 @@
 <!-- Toast Notifications -->
 <div id="toast-container"></div>
 
+<!-- Live User Counter -->
+<div id="live-user-badge" aria-live="polite">
+  <span class="live-user-dot"></span>
+  <span>Live User: <strong id="live-user-count">1</strong></span>
+</div>
+
 <!-- Home Screen -->
 <div id="home-screen" class="hidden">
   <div class="home-card glass">
@@ -1279,6 +1323,7 @@
     </div>
 
     <div id="tab-inst-vr" class="tab-pane active" style="font-size:0.88rem; line-height:1.6; color:#cbd5e1;">
+      <p style="margin-bottom:8px;"><strong style="color:var(--cyan);">Meta Controller Joystick Movement:</strong> Use the <strong>Left Thumbstick</strong> to walk or strafe in the direction you are looking (or lean while holding grips). Use the <strong>Right Thumbstick</strong> left/right to turn smoothly, up/down to move forward/back, and press <strong>A / X</strong> to jump.</p>
       <p style="margin-bottom:8px;"><strong style="color:var(--cyan);">Physical Hand Climbing:</strong> Reach your left or right Meta Quest 3 controller toward any glowing climbing hold. Squeeze <strong>Grip or Trigger</strong> to lock onto the hold, then physically pull your hand downward to lift your body upward, sideways, or diagonally.</p>
       <p style="margin-bottom:8px;"><strong style="color:var(--cyan);">Momentum &amp; Recovery:</strong> Pull quickly and release to launch upward! If you release both hands, gravity pulls you down — reach out and grab a passing hold mid-air to recover with haptic feedback.</p>
       <p style="margin-bottom:8px;"><strong style="color:var(--cyan);">VR Comfort &amp; Safety:</strong> Horizon stays locked to reduce motion sickness. Press the left controller <strong>Y / Menu</strong> button anytime to pause or respawn at your latest 100m resting platform. Always clear your physical playspace.</p>
@@ -2214,9 +2259,14 @@
      5. META QUEST 3 WEBXR CONTROLLERS & PHYSICAL CLIMBING
      ========================================================================= */
   const vrHandsState = [
-    { grabbedHold: null, prevLocalPos: new THREE.Vector3(), velHistory: [], slipTimer: 0, gamepad: null },
-    { grabbedHold: null, prevLocalPos: new THREE.Vector3(), velHistory: [], slipTimer: 0, gamepad: null }
+    { grabbedHold: null, prevLocalPos: new THREE.Vector3(), velHistory: [], slipTimer: 0, gamepad: null, handedness: null },
+    { grabbedHold: null, prevLocalPos: new THREE.Vector3(), velHistory: [], slipTimer: 0, gamepad: null, handedness: null }
   ];
+  let vrJumpWasPressed = false;
+  const vrTmpQuat = new THREE.Quaternion();
+  const vrTmpForward = new THREE.Vector3();
+  const vrTmpRight = new THREE.Vector3();
+  const vrTmpUp = new THREE.Vector3(0, 1, 0);
 
   function setupVRControllers() {
     for (let i = 0; i < 2; i++) {
@@ -2241,9 +2291,11 @@
 
       controller.addEventListener('connected', (ev) => {
         vrHandsState[i].gamepad = ev.data ? ev.data.gamepad : null;
+        vrHandsState[i].handedness = ev.data ? ev.data.handedness : null;
       });
       controller.addEventListener('disconnected', () => {
         vrHandsState[i].gamepad = null;
+        vrHandsState[i].handedness = null;
       });
 
       const onGrabStart = () => tryVRGrab(i);
@@ -2341,8 +2393,95 @@
       const avg = new THREE.Vector3();
       hs.velHistory.forEach((v) => avg.add(v));
       avg.divideScalar(hs.velHistory.length);
+      avg.applyQuaternion(playerRig.quaternion);
       gameState.velocity.copy(avg).clampLength(0, 9.5);
     }
+  }
+
+  function applyStickDeadzone(val, deadzone = 0.15) {
+    if (Math.abs(val) < deadzone) return 0;
+    return (Math.sign(val) * (Math.abs(val) - deadzone)) / (1 - deadzone);
+  }
+
+  function updateVRJoystickMovement(dt, isGrabbing) {
+    const session = renderer.xr.getSession();
+    const sources = [];
+    if (session && session.inputSources) {
+      for (let i = 0; i < session.inputSources.length; i++) {
+        const src = session.inputSources[i];
+        if (src && src.gamepad) sources.push(src);
+      }
+    }
+    if (sources.length === 0) {
+      for (let i = 0; i < vrHandsState.length; i++) {
+        if (vrHandsState[i].gamepad) {
+          sources.push({ gamepad: vrHandsState[i].gamepad, handedness: vrHandsState[i].handedness || (i === 0 ? 'left' : 'right') });
+        }
+      }
+    }
+    if (sources.length === 0) return;
+
+    const xrCam = renderer.xr.getCamera(camera);
+    xrCam.getWorldQuaternion(vrTmpQuat);
+    vrTmpForward.set(0, 0, -1).applyQuaternion(vrTmpQuat);
+    vrTmpForward.y = 0;
+    if (vrTmpForward.lengthSq() < 0.0001) {
+      vrTmpForward.set(0, 0, -1).applyQuaternion(playerRig.quaternion);
+      vrTmpForward.y = 0;
+    }
+    vrTmpForward.normalize();
+    vrTmpRight.crossVectors(vrTmpForward, vrTmpUp).normalize();
+
+    const moveSpeed = isGrabbing ? 2.2 : (gameState.onGround ? 4.6 : 2.8);
+    const turnSpeed = 1.9;
+    let jumpPressedNow = false;
+
+    for (let i = 0; i < sources.length; i++) {
+      const inputSource = sources[i];
+      const gp = inputSource.gamepad;
+      const axes = gp.axes || [];
+      let rawX = axes.length >= 4 ? axes[2] : (axes[0] || 0);
+      let rawY = axes.length >= 4 ? axes[3] : (axes[1] || 0);
+      if (Math.abs(rawX) < 0.01 && Math.abs(rawY) < 0.01 && axes.length >= 2) {
+        rawX = axes[0] || 0;
+        rawY = axes[1] || 0;
+      }
+
+      const stickX = applyStickDeadzone(rawX);
+      const stickY = applyStickDeadzone(rawY);
+      const hand = inputSource.handedness;
+
+      if (hand === 'right') {
+        if (stickX !== 0) {
+          playerRig.rotation.y -= stickX * turnSpeed * dt;
+        }
+        if (stickY !== 0) {
+          playerRig.position.addScaledVector(vrTmpForward, -stickY * moveSpeed * dt);
+        }
+      } else {
+        // Left controller (or unspecified): full joystick locomotion relative to headset look direction
+        if (stickY !== 0) {
+          playerRig.position.addScaledVector(vrTmpForward, -stickY * moveSpeed * dt);
+        }
+        if (stickX !== 0) {
+          playerRig.position.addScaledVector(vrTmpRight, stickX * moveSpeed * dt);
+        }
+      }
+
+      // A / X / B / Y button jump on ground or resting platforms
+      if (gp.buttons) {
+        const b4 = gp.buttons[4] && gp.buttons[4].pressed;
+        const b5 = gp.buttons[5] && gp.buttons[5].pressed;
+        if (b4 || b5) jumpPressedNow = true;
+      }
+    }
+
+    if (jumpPressedNow && !vrJumpWasPressed && gameState.onGround && !isGrabbing) {
+      gameState.velocity.y = 6.2;
+      gameState.onGround = false;
+      AudioManager.playSfx('pull');
+    }
+    vrJumpWasPressed = jumpPressedNow;
   }
 
   async function enterVRMode() {
@@ -3077,6 +3216,248 @@
   };
 
   /* =========================================================================
+     8B. LIVE USER PRESENCE TRACKER (GLOBAL PEERJS HUB + MULTI-TAB SYNC)
+     ========================================================================= */
+  const LiveUserTracker = {
+    HUB_ID: 'rockclimber-1km-live-presence-hub-v1',
+    LS_KEY: 'rockclimber_1km_live_tabs_v1',
+    tabId: 'tab-' + Math.random().toString(36).slice(2) + '-' + Date.now().toString(36),
+    peer: null,
+    isHub: false,
+    hubClients: new Map(), // peerId -> { conn, lastSeen }
+    hubConn: null,
+    bc: null,
+    localTabs: new Map(), // tabId -> lastSeen
+    peerGlobalCount: 0,
+    reElectTimer: null,
+    heartbeatTimer: null,
+    cleanedUp: false,
+
+    init() {
+      this.localTabs.set(this.tabId, Date.now());
+      this.setupLocalSync();
+      this.connectPresence();
+
+      this.heartbeatTimer = setInterval(() => {
+        this.tickLocalSync();
+        this.tickPeerPresence();
+      }, 4000);
+
+      const onUnload = () => this.cleanup();
+      window.addEventListener('beforeunload', onUnload);
+      window.addEventListener('pagehide', onUnload);
+      this.renderCount();
+    },
+
+    setupLocalSync() {
+      if (typeof BroadcastChannel !== 'undefined') {
+        try {
+          this.bc = new BroadcastChannel('rockclimber_1km_live_users');
+          this.bc.onmessage = (ev) => {
+            const msg = ev.data;
+            if (!msg || !msg.tabId || msg.tabId === this.tabId) return;
+            if (msg.type === 'ping') {
+              this.localTabs.set(msg.tabId, Date.now());
+              try { this.bc.postMessage({ type: 'pong', tabId: this.tabId }); } catch (e) {}
+            } else if (msg.type === 'pong') {
+              this.localTabs.set(msg.tabId, Date.now());
+            } else if (msg.type === 'bye') {
+              this.localTabs.delete(msg.tabId);
+            }
+            this.renderCount();
+          };
+          this.bc.postMessage({ type: 'ping', tabId: this.tabId });
+        } catch (e) {
+          this.bc = null;
+        }
+      }
+      this.tickLocalSync();
+    },
+
+    tickLocalSync() {
+      const now = Date.now();
+      this.localTabs.set(this.tabId, now);
+      if (this.bc) {
+        try { this.bc.postMessage({ type: 'ping', tabId: this.tabId }); } catch (e) {}
+      }
+      // Also sync via localStorage heartbeat for browsers without BroadcastChannel
+      try {
+        const raw = localStorage.getItem(this.LS_KEY);
+        const map = raw ? JSON.parse(raw) : {};
+        map[this.tabId] = now;
+        Object.keys(map).forEach((k) => {
+          if (now - map[k] > 12000) delete map[k];
+          else this.localTabs.set(k, Math.max(this.localTabs.get(k) || 0, map[k]));
+        });
+        localStorage.setItem(this.LS_KEY, JSON.stringify(map));
+      } catch (e) {}
+
+      this.localTabs.forEach((ts, id) => {
+        if (id !== this.tabId && now - ts > 12000) {
+          this.localTabs.delete(id);
+        }
+      });
+      this.renderCount();
+    },
+
+    connectPresence() {
+      if (this.cleanedUp || typeof Peer === 'undefined') return;
+      this.destroyPeer();
+
+      try {
+        const hubCandidate = new Peer(this.HUB_ID);
+        this.peer = hubCandidate;
+
+        hubCandidate.on('open', () => {
+          this.isHub = true;
+          this.hubClients.clear();
+          this.peerGlobalCount = 1;
+          this.renderCount();
+        });
+
+        hubCandidate.on('connection', (conn) => {
+          conn.on('open', () => {
+            this.hubClients.set(conn.peer, { conn, lastSeen: Date.now() });
+            this.broadcastHubCount();
+          });
+          conn.on('data', (msg) => {
+            if (msg && msg.type === 'hb' && this.hubClients.has(conn.peer)) {
+              this.hubClients.get(conn.peer).lastSeen = Date.now();
+            }
+          });
+          conn.on('close', () => {
+            this.hubClients.delete(conn.peer);
+            this.broadcastHubCount();
+          });
+          conn.on('error', () => {
+            this.hubClients.delete(conn.peer);
+            this.broadcastHubCount();
+          });
+        });
+
+        hubCandidate.on('error', (err) => {
+          if (err && err.type === 'unavailable-id') {
+            // Another live visitor is already the Hub — join as a client!
+            this.destroyPeer();
+            this.joinAsClient();
+          }
+        });
+      } catch (e) {
+        // Fallback to local multi-tab count silently
+      }
+    },
+
+    joinAsClient() {
+      if (this.cleanedUp || typeof Peer === 'undefined') return;
+      try {
+        const clientPeer = new Peer();
+        this.peer = clientPeer;
+        this.isHub = false;
+
+        clientPeer.on('open', () => {
+          const conn = clientPeer.connect(this.HUB_ID, { reliable: true });
+          this.hubConn = conn;
+
+          conn.on('open', () => {
+            try { conn.send({ type: 'hb' }); } catch (e) {}
+          });
+          conn.on('data', (msg) => {
+            if (msg && msg.type === 'live_count' && typeof msg.count === 'number') {
+              this.peerGlobalCount = Math.max(1, Math.floor(msg.count));
+              this.renderCount();
+            }
+          });
+          conn.on('close', () => {
+            this.hubConn = null;
+            this.scheduleReElect();
+          });
+          conn.on('error', () => {
+            this.hubConn = null;
+            this.scheduleReElect();
+          });
+        });
+
+        clientPeer.on('error', () => {
+          this.scheduleReElect();
+        });
+      } catch (e) {}
+    },
+
+    scheduleReElect() {
+      if (this.cleanedUp || this.reElectTimer) return;
+      const delay = 500 + Math.floor(Math.random() * 1400);
+      this.reElectTimer = setTimeout(() => {
+        this.reElectTimer = null;
+        this.connectPresence();
+      }, delay);
+    },
+
+    broadcastHubCount() {
+      const now = Date.now();
+      this.hubClients.forEach((entry, pid) => {
+        if (!entry.conn || !entry.conn.open || now - entry.lastSeen > 22000) {
+          this.hubClients.delete(pid);
+        }
+      });
+      this.peerGlobalCount = 1 + this.hubClients.size;
+      const payload = { type: 'live_count', count: this.peerGlobalCount };
+      this.hubClients.forEach((entry) => {
+        try { entry.conn.send(payload); } catch (e) {}
+      });
+      this.renderCount();
+    },
+
+    tickPeerPresence() {
+      if (this.isHub) {
+        this.broadcastHubCount();
+      } else if (this.hubConn && this.hubConn.open) {
+        try { this.hubConn.send({ type: 'hb' }); } catch (e) {}
+      }
+    },
+
+    renderCount() {
+      const el = document.getElementById('live-user-count');
+      if (!el) return;
+      const localCount = Math.max(1, this.localTabs.size);
+      const total = Math.max(1, this.peerGlobalCount, localCount);
+      el.textContent = String(total);
+    },
+
+    destroyPeer() {
+      if (this.hubConn) {
+        try { this.hubConn.close(); } catch (e) {}
+        this.hubConn = null;
+      }
+      this.hubClients.clear();
+      if (this.peer) {
+        try { this.peer.destroy(); } catch (e) {}
+        this.peer = null;
+      }
+      this.isHub = false;
+    },
+
+    cleanup() {
+      if (this.cleanedUp) return;
+      this.cleanedUp = true;
+      if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
+      if (this.reElectTimer) clearTimeout(this.reElectTimer);
+      if (this.bc) {
+        try { this.bc.postMessage({ type: 'bye', tabId: this.tabId }); } catch (e) {}
+        try { this.bc.close(); } catch (e) {}
+      }
+      try {
+        const raw = localStorage.getItem(this.LS_KEY);
+        if (raw) {
+          const map = JSON.parse(raw);
+          delete map[this.tabId];
+          localStorage.setItem(this.LS_KEY, JSON.stringify(map));
+        }
+      } catch (e) {}
+      this.destroyPeer();
+    }
+  };
+
+  /* =========================================================================
      9. MAIN GAME LOOP (PHYSICS, HOLDS, ATMOSPHERE, HUD)
      ========================================================================= */
   let lastHudUpdate = 0;
@@ -3201,8 +3582,11 @@
         hs.prevLocalPos.copy(ctrl.position);
       }
 
+      updateVRJoystickMovement(dt, grabbingCount > 0);
+
       if (grabbingCount > 0) {
         if (grabbingCount === 2) pullDelta.multiplyScalar(0.5);
+        pullDelta.applyQuaternion(playerRig.quaternion);
         playerRig.position.add(pullDelta);
         gameState.velocity.set(0, 0, 0);
         gameState.onGround = false;
@@ -3478,6 +3862,7 @@
 
     releaseDesktopHands(false);
     playerRig.position.set(0, startY + 0.05, startY === 0 ? 2.6 : 3.2);
+    playerRig.rotation.set(0, 0, 0);
     desk.yaw = 0;
     desk.pitch = 0.24;
 
@@ -3510,6 +3895,7 @@
   function returnToHome() {
     gameState.mode = 'home';
     gameState.paused = false;
+    playerRig.rotation.set(0, 0, 0);
     releaseDesktopHands(false);
     if (document.pointerLockElement) {
       try { document.exitPointerLock(); } catch (e) {}
@@ -3873,6 +4259,7 @@
       .then(() => step(82, 'Loading Soundtrack (Default: Forever Young) & Spatial Audio...', () => {
         AudioManager.init();
         wireUI();
+        LiveUserTracker.init();
       }))
       .then(() => step(100, 'Ready for Ascent!', () => {
         renderer.setAnimationLoop(animate);
